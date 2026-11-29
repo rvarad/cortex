@@ -33,6 +33,9 @@ if [ ! -f ../.env ]; then
     echo ""
     echo "# Observability"
     echo "GRAFANA_ADMIN_PASSWORD=your-grafana-admin-password"
+    echo "GRAFANA_SMTP_USER=you@gmail.com"
+    echo "GRAFANA_SMTP_PASSWORD=your-gmail-app-password"
+    echo "GRAFANA_ALERT_EMAIL=where-alerts-go@example.com"
     echo ""
     echo "# Kafka SSL (paths inside Docker containers - keep these defaults)"
     echo "KAFKA_SSL_TRUSTSTORE_LOCATION=/etc/kafka/secrets/truststore.jks"
@@ -108,7 +111,8 @@ sudo cp swag/jail.local swag_config/fail2ban/jail.local
 # ==========================================
 echo "🚀 Starting Docker containers..."
 docker compose -f docker-compose.prod.yaml --env-file ../.env up -d --build --remove-orphans
-# up -d doesn't notice a changed mounted config file; a restart makes these re-read theirs.
-docker compose -f docker-compose.prod.yaml --env-file ../.env restart swag prometheus grafana
+# up -d doesn't notice a changed mounted config file; recreating makes these re-read theirs.
+# Recreate, not restart: a restart counts as one in Grafana's restart alert, on every deploy.
+docker compose -f docker-compose.prod.yaml --env-file ../.env up -d --force-recreate --no-deps swag prometheus grafana
 
 echo "✅ Deployment complete!"

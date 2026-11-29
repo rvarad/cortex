@@ -6,8 +6,8 @@ and revised: the broker is watched too, logs move to the host's journal and get 
 (Dozzle), the cost and failure counts were corrected, and a memory budget was added.
 2026-11-29: Dozzle moved from brick 2 to brick 1, so containers can be stopped and
 restarted from a GUI before anything else lands.
-The Decisions below are proposals until Varad confirms them. One open question blocks
-brick 5. Next: brick 4. Decisions are made in a separate session from the building: a
+The Decisions below are proposals until Varad confirms them. Brick 4 waits for its
+budget step (a few days of data); brick 5 is built meanwhile. Next: brick 5. Decisions are made in a separate session from the building: a
 brick that needs one this plan doesn't make stops there, and the question goes to Open
 questions.
 **Branch:** production-hardening
@@ -169,7 +169,11 @@ those failures countable and traceable.
   named volumes, or every recreate wipes the history. Tempo keeps traces for 7 days, set
   in its config; brick 12 makes the logs reach back further.
 - **Alerts** — Grafana-managed rules and one contact point. Few rules, each with
-  something to do when it fires.
+  something to do when it fires. The contact point is email, where UptimeRobot's alerts
+  already arrive (brick 1), so every alarm lands in one inbox. Grafana sends through
+  Gmail's SMTP with a Gmail app password (sends mail only, revocable, never the account
+  password); the password and both addresses live in `../.env`, not in the repo.
+  Decided 2026-11-29.
 - **What gets a test** — logic gets a red-first test: `BackgroundTask` carrying the
   trace, the file counters, the root-cause counter. Wiring gets a live check instead, a
   trace you can see or an alert that arrives. Whether Spring Kafka copies a header is
@@ -199,11 +203,7 @@ those failures countable and traceable.
 
 ## Open questions
 
-- **Which contact point for Grafana's alerts?** Blocks brick 5. Email needs SMTP
-  settings in Grafana (for Gmail, an app password in `.env`); Discord needs only a
-  webhook URL; Telegram needs a bot token and a chat id. Suggestion: wherever
-  UptimeRobot's alerts go, so every alarm lands in one place. Brick 1 showed they go
-  to email, so the suggestion is email.
+None.
 
 ## Slices
 

@@ -1,0 +1,144 @@
+# Grafana expands $VAR in this file from its environment; write $$ for a literal $.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: email
+    receivers:
+      - uid: email
+        type: email
+        settings:
+          addresses: $GRAFANA_ALERT_EMAIL # from ../.env, so the address stays out of the repo
+          singleEmail: true
+
+policies:
+  - orgId: 1
+    receiver: email
+    group_by: ["grafana_folder", "alertname"]
+
+# Every query returns only what is wrong, so every rule fires when its query returns > 0.
+# An empty result means all is well (noDataState: OK). Prometheus unreachable is an
+# error (execErrState: Error), which Grafana also sends.
+groups:
+  - orgId: 1
+    name: box
+    folder: Cortex
+    interval: 1m
+    rules:
+      - uid: down
+        title: Container or service down
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: A service stopped answering Prometheus, or a container stopped running. The labels say which.
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              # A stopped container's series vanishes, and nothing fires on a vanished series:
+              # absent() per expected name turns "gone" into a series. A new container goes in this list.
+              expr: |
+                (1 - up{job=~"cortex-.*|node-exporter|cadvisor"}) > 0
+                or absent(container_last_seen{name="swag"})
+                or absent(container_last_seen{name="postgres-db"})
+                or absent(container_last_seen{name="db-admin"})
+                or absent(container_last_seen{name="dozzle"})
+                or absent(container_last_seen{name="redis"})
+                or absent(container_last_seen{name="prometheus"})
+                or absent(container_last_seen{name="node-exporter"})
+                or absent(container_last_seen{name="cadvisor"})
+                or absent(container_last_seen{name="cortex-gateway"})
+                or absent(container_last_seen{name="cortex-ingestion"})
+                or absent(container_last_seen{name="cortex-media-processing-service"})
+                or absent(container_last_seen{name="cortex-rag-orchestration"})
+                or absent(container_last_seen{name="cortex-frontend"})
+          - &above-zero
+            refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+
+      - uid: restarted
+        title: Container restarted or OOM-killed
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: A container restarted, or the kernel killed it for memory. A deploy recreates containers instead, so it doesn't count.
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: |
+                sum by (name) (changes(container_start_time_seconds{name!=""}[5m])) > 0
+                or sum by (name) (increase(container_oom_events_total{name!=""}[5m])) > 0
+          - *above-zero
+
+      - uid: memory-high
+        title: Container memory above 90% of its limit
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: A container has used more than 90% of its mem_limit for 10 minutes. Next stop is an OOM kill.
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              # A container without a limit reports 0 or a huge number: no ratio, so it is left out.
+              expr: 100 * container_memory_working_set_bytes{name!=""} / (container_spec_memory_limit_bytes{name!=""} > 0 < 1e15) > 90
+          - *above-zero
+
+      - uid: disk-high
+        title: Disk above 85%
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: The box's root disk is above 85%. Old images (docker image prune) and logs are the usual cause.
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: 100 * (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) > 85
+          - *above-zero
+
+      - uid: broker-lost
+        title: Service has no connection to the Kafka broker
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: A service's Kafka consumers have had no broker connection for 5 minutes. /actuator/health stays UP in this case. The Aiven trial ending looks like this too.
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              # Candidate metric: confirm in dev (stop the local Kafka, this must drop to 0), brick 5 DoD.
+              expr: (max by (job) (kafka_consumer_connection_count) == bool 0) > 0
+          - *above-zero

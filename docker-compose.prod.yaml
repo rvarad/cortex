@@ -135,6 +135,15 @@ services:
     restart: always
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}
+      - GF_SERVER_ROOT_URL=http://localhost:8087 # links in alert emails open through the tunnel
+      # Alert emails through Gmail. The password is a Gmail app password, never the account's own.
+      - GF_SMTP_ENABLED=true
+      - GF_SMTP_HOST=smtp.gmail.com:587
+      - GF_SMTP_USER=${GRAFANA_SMTP_USER}
+      - GF_SMTP_PASSWORD=${GRAFANA_SMTP_PASSWORD}
+      - GF_SMTP_FROM_ADDRESS=${GRAFANA_SMTP_USER}
+      - GF_SMTP_FROM_NAME=Cortex Grafana
+      - GRAFANA_ALERT_EMAIL=${GRAFANA_ALERT_EMAIL} # read by provisioning/alerting/alerting.yaml
       # Grafana 13 downloads and runs 19 plugins at every start; that filled 256m. Keep only prometheus and tempo.
       - GF_PLUGINS_DISABLE_PLUGINS=grafana-lokiexplore-app,grafana-pyroscope-app,grafana-exploretraces-app,grafana-metricsdrilldown-app,grafana-advisor-app,elasticsearch,zipkin,opentsdb,stackdriver,mssql,jaeger,loki,mysql,influxdb,cloudwatch,grafana-postgresql-datasource,grafana-pyroscope-datasource
     volumes:
