@@ -92,7 +92,9 @@ services:
     mem_limit: 256m
     restart: always
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in ../.env}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}
+      # Grafana 13 downloads and runs 19 plugins at every start; that filled 256m. Keep only prometheus and tempo.
+      - GF_PLUGINS_DISABLE_PLUGINS=grafana-lokiexplore-app,grafana-pyroscope-app,grafana-exploretraces-app,grafana-metricsdrilldown-app,grafana-advisor-app,elasticsearch,zipkin,opentsdb,stackdriver,mssql,jaeger,loki,mysql,influxdb,cloudwatch,grafana-postgresql-datasource,grafana-pyroscope-datasource
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
     ports:
