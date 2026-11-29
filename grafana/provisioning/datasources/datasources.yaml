@@ -8,3 +8,5 @@ datasources:
     url: http://prometheus:9090
     isDefault: true
     editable: false
+    jsonData:
+      timeInterval: 15s # the scrape interval in prometheus.yml; keep the two equal
