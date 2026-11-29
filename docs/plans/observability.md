@@ -7,7 +7,7 @@ and revised: the broker is watched too, logs move to the host's journal and get 
 2026-11-29: Dozzle moved from brick 2 to brick 1, so containers can be stopped and
 restarted from a GUI before anything else lands.
 The Decisions below are proposals until Varad confirms them. One open question blocks
-brick 5. Next: brick 2. Decisions are made in a separate session from the building: a
+brick 5. Next: brick 3. Decisions are made in a separate session from the building: a
 brick that needs one this plan doesn't make stops there, and the question goes to Open
 questions.
 **Branch:** production-hardening
@@ -249,7 +249,15 @@ alert arrives within its interval; start it → the recovery notice. The same fo
 closed port, alerts; then it points back. Write down where the alerts arrived: that is
 the suggested contact point for brick 5.
 
-#### 2. Prometheus and Grafana on the box — ⬜
+#### 2. Prometheus and Grafana on the box — ✅
+
+Done 2026-11-29. Grafana on `127.0.0.1:8087`; datasource tests green,
+`up{job="prometheus"}` is 1, and the provisioned `timeInterval: 15s` showed up after a
+deploy (restart path proven). Prometheus 34.84 MiB of 512 MiB. Grafana 13 downloads and
+runs 19 plugins at every start: at 256 MiB it sat at 94.5% with 93 PIDs and restarted
+twice. Disabling all but `prometheus` and `tempo` (`GF_PLUGINS_DISABLE_PLUGINS`)
+brought it to 214.2 MiB (83.7%), 33 PIDs, no restarts. Brick 4 decides whether 256 MiB
+holds once dashboards and alert rules arrive.
 
 Two services in `docker-compose.prod.yaml`, pinned arm64 images, a `mem_limit` each
 like every other service, within the budget in Decisions. Prometheus scrapes itself for
