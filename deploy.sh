@@ -31,6 +31,9 @@ if [ ! -f ../.env ]; then
     echo "GOOGLE_CLIENT_SECRET=your-google-oauth2-client-secret"
     echo "INTERNAL_JWT_SECRET=your-internal-jwt-secret"
     echo ""
+    echo "# Observability"
+    echo "GRAFANA_ADMIN_PASSWORD=your-grafana-admin-password"
+    echo ""
     echo "# Kafka SSL (paths inside Docker containers - keep these defaults)"
     echo "KAFKA_SSL_TRUSTSTORE_LOCATION=/etc/kafka/secrets/truststore.jks"
     echo "KAFKA_SSL_KEYSTORE_LOCATION=/etc/kafka/secrets/keystore.jks"
@@ -105,6 +108,7 @@ sudo cp swag/jail.local swag_config/fail2ban/jail.local
 # ==========================================
 echo "🚀 Starting Docker containers..."
 docker compose -f docker-compose.prod.yaml --env-file ../.env up -d --build --remove-orphans
-docker compose -f docker-compose.prod.yaml --env-file ../.env restart swag
+# up -d doesn't notice a changed mounted config file; a restart makes these re-read theirs.
+docker compose -f docker-compose.prod.yaml --env-file ../.env restart swag prometheus grafana
 
 echo "✅ Deployment complete!"

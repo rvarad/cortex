@@ -7,7 +7,7 @@ and revised: the broker is watched too, logs move to the host's journal and get 
 2026-11-29: Dozzle moved from brick 2 to brick 1, so containers can be stopped and
 restarted from a GUI before anything else lands.
 The Decisions below are proposals until Varad confirms them. One open question blocks
-brick 5. Next: brick 1. Decisions are made in a separate session from the building: a
+brick 5. Next: brick 2. Decisions are made in a separate session from the building: a
 brick that needs one this plan doesn't make stops there, and the question goes to Open
 questions.
 **Branch:** production-hardening
@@ -198,7 +198,8 @@ those failures countable and traceable.
 - **Which contact point for Grafana's alerts?** Blocks brick 5. Email needs SMTP
   settings in Grafana (for Gmail, an app password in `.env`); Discord needs only a
   webhook URL; Telegram needs a bot token and a chat id. Suggestion: wherever
-  UptimeRobot's alerts go (brick 1 shows where), so every alarm lands in one place.
+  UptimeRobot's alerts go, so every alarm lands in one place. Brick 1 showed they go
+  to email, so the suggestion is email.
 
 ## Slices
 
@@ -208,7 +209,12 @@ those failures countable and traceable.
 trouble sends a notification without anyone looking, and Grafana shows the box, every
 container on it and the broker.
 
-#### 1. Dozzle, then prove the uptime monitors and add the broker — ⬜
+#### 1. Dozzle, then prove the uptime monitors and add the broker — ✅
+
+Done 2026-11-29. Dozzle on `127.0.0.1:8086->8080/tcp`, 27.66 MiB of 64 MiB with the UI
+in use, `RestartCount` 0 and not OOM-killed before brick 2's commit. Restarting
+`db-admin` from Dozzle works. Gateway, frontend and broker port monitors each alerted
+and recovered, all by email.
 
 Dozzle is the GUI for logs and containers. One service in `docker-compose.prod.yaml`,
 a pinned arm64 image, `mem_limit` 64 MB, published on `127.0.0.1:8086` only (Adminer has 8085)
@@ -231,9 +237,11 @@ down. Dozzle is committed and deployed; the brick is ticked in brick 2's commit.
 **DoD:** `docker ps` shows Dozzle's port as `127.0.0.1:8086->8080/tcp`, not `0.0.0.0`:
 one missing `127.0.0.1:` would leave only Oracle's cloud firewall between the internet
 and a root-level GUI with no login. Through the SSH tunnel, Dozzle lists every container
-with its live log, and restarting `db-admin` from it works. An hour later, `docker ps`
-shows it up the whole hour and `docker stats` below 90% of its limit. Not "under its
-limit": a container can't pass its limit, and an OOM kill shows only as a restart, which
+with its live log, and restarting `db-admin` from it works. With the UI in use (a busy
+log open and searched), `docker stats` shows it below 90% of its limit: its memory
+follows use, not site traffic. Before the next commit, `docker inspect -f
+'{{.RestartCount}} {{.State.OOMKilled}}'` prints `0 false`. Not "under its limit": a
+container can't pass its limit, and an OOM kill shows only as a restart, which
 `restart: always` makes quiet. At a quiet moment, stop `cortex-gateway` from Dozzle → the
 health monitor's
 alert arrives within its interval; start it → the recovery notice. The same for
@@ -249,8 +257,8 @@ now. Grafana gets its Prometheus datasource from a provisioned file and its admi
 password from `.env`. The `.env` template in `deploy.sh` lists every new variable.
 
 **DoD:** through the SSH tunnel, Grafana loads and its Prometheus datasource tests
-green. `up{job="prometheus"}` is 1. An hour later, both pass brick 1's memory check: up
-the whole hour, below 90% of their limits. Edit the provisioned datasource file, deploy, and see the change in
+green. `up{job="prometheus"}` is 1. Both pass brick 1's memory check: below 90% of
+their limits in use, and `0 false` before the next commit. Edit the provisioned datasource file, deploy, and see the change in
 Grafana: that proves the restart path, not just the first start.
 
 #### 3. The four services expose metrics; only health stays public — ⬜

@@ -71,6 +71,40 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Not published: only Grafana reads it, over the Docker network.
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: prometheus
+    mem_limit: 512m
+    restart: always
+    volumes:
+      - ./prometheus:/etc/prometheus:ro # a directory, not the file: git pull replaces files, and a file mount keeps the old one
+      - prometheus-data:/prometheus
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  grafana:
+    image: grafana/grafana:13.3.1
+    container_name: grafana
+    mem_limit: 256m
+    restart: always
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in ../.env}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "127.0.0.1:8087:3000" # never drop the 127.0.0.1: tunnel only, like Adminer and Dozzle
+    depends_on:
+      - prometheus
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   redis:
     image: redis:8-alpine
     container_name: redis
@@ -249,3 +283,4 @@ services:
 
 volumes:
   postgres-data:
+  prometheus-data:
