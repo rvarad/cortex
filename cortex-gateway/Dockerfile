@@ -6,7 +6,7 @@ WORKDIR /app
 COPY . .
 
 # Build only the gateway module
-RUN mvn package -pl cortex-gateway -am -DskipTests
+RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn package -pl cortex-gateway -am -DskipTests
 
 # Run stage
 FROM eclipse-temurin:21-jre-jammy

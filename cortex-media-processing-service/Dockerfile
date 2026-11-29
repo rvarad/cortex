@@ -6,7 +6,7 @@ WORKDIR /app
 COPY . .
 
 # Build only the media processing module and its dependencies (like cortex-common)
-RUN mvn install -pl cortex-common -DskipTests && \
+RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn install -pl cortex-common -DskipTests && \
     mvn package -pl cortex-media-processing-service -am -DskipTests
 
 # FFmpeg stage
