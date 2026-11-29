@@ -84,6 +84,50 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Host CPU, memory, disk. Reads the host's /proc and mounts through /host.
+  node-exporter:
+    image: prom/node-exporter:v1.12.1
+    container_name: node-exporter
+    mem_limit: 64m
+    restart: always
+    pid: host
+    command:
+      - --path.rootfs=/host
+    volumes:
+      - /:/host:ro,rslave
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Per-container memory, limits, restarts, OOM kills.
+  cadvisor:
+    image: ghcr.io/google/cadvisor:0.60.6
+    container_name: cadvisor
+    mem_limit: 256m
+    restart: always
+    privileged: true
+    devices:
+      - /dev/kmsg # OOM kills are read from the kernel log
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=30s # default 1s costs CPU for detail nobody reads
+      - --store_container_labels=false # else every compose label becomes a Prometheus label
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      # The box's Docker uses the containerd image store ("overlayfs"): cAdvisor asks containerd for each container.
+      - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   grafana:
     image: grafana/grafana:13.3.1
     container_name: grafana

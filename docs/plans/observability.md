@@ -7,7 +7,7 @@ and revised: the broker is watched too, logs move to the host's journal and get 
 2026-11-29: Dozzle moved from brick 2 to brick 1, so containers can be stopped and
 restarted from a GUI before anything else lands.
 The Decisions below are proposals until Varad confirms them. One open question blocks
-brick 5. Next: brick 3. Decisions are made in a separate session from the building: a
+brick 5. Next: brick 4. Decisions are made in a separate session from the building: a
 brick that needs one this plan doesn't make stops there, and the question goes to Open
 questions.
 **Branch:** production-hardening
@@ -73,8 +73,12 @@ those failures countable and traceable.
   of the memory. Portainer's stack editor would also let a container's config drift
   from the repo.
 - **Exporters for Postgres and Redis.** Container metrics cover their memory and
-  restarts. The Aiven broker needs no exporter: Aiven serves its own Prometheus
-  endpoint (brick 4).
+  restarts.
+- **The broker's own metrics (disk, CPU, memory, messages in).** Aiven's free tier has
+  no Prometheus integration (checked 2026-11-29, brick 4). The broker is watched from
+  outside by UptimeRobot's port monitor (brick 1) and from inside by the services'
+  Kafka connections (brick 5). Its disk filling up goes unseen until produces fail and
+  the boundaries log it. Revisit on a paid Aiven plan or on Redpanda (parked).
 - **Tracing the login user sync over gRPC.** If Spring gRPC instruments it once a
   registry exists, fine. Not checked, not a DoD.
 - **Docker healthchecks.** They feed `depends_on` ordering, not alerts. Prometheus and
@@ -206,8 +210,8 @@ those failures countable and traceable.
 ### Slice 1 — know when it breaks
 
 **When this slice is done:** a service, a container, the Kafka broker or the box in
-trouble sends a notification without anyone looking, and Grafana shows the box, every
-container on it and the broker.
+trouble sends a notification without anyone looking, and Grafana shows the box and
+every container on it.
 
 #### 1. Dozzle, then prove the uptime monitors and add the broker — ✅
 
@@ -269,7 +273,12 @@ green. `up{job="prometheus"}` is 1. Both pass brick 1's memory check: below 90% 
 their limits in use, and `0 false` before the next commit. Edit the provisioned datasource file, deploy, and see the change in
 Grafana: that proves the restart path, not just the first start.
 
-#### 3. The four services expose metrics; only health stays public — ⬜
+#### 3. The four services expose metrics; only health stays public — ✅
+
+Done 2026-11-29. All four services UP in Prometheus, with JVM metrics, and ingestion,
+media and rag with Kafka client metrics. From outside, `/actuator/prometheus`,
+`/actuator/env` and `/actuator/` answer 404, `/actuator/health` 200 `{"status":"UP"}`.
+5432 refuses TCP from outside; Adminer still logs in.
 
 Actuator is already in the gateway, ingestion, media and rag, with nothing exposed but
 health. Add the Prometheus registry (`micrometer-registry-prometheus`) to each and
@@ -297,24 +306,18 @@ and `/actuator/health` still answers 200 with `UP`. The box's public IP doesn't 
 on 5432 (`Test-NetConnection <ip> -Port 5432` fails), and Adminer, through the tunnel,
 still logs in to `postgres-db`. `mvn -B verify` green.
 
-#### 4. Host, container and broker metrics — ⬜
+#### 4. Host and container metrics — ⬜
 
 node-exporter and cAdvisor, scraped by Prometheus. cAdvisor needs host mounts and
 privileges; pick a version whose image has an arm64 build. One dashboard, provisioned
 from the repo: host CPU, memory and disk; per container, memory against its
-`mem_limit`, restarts and OOM kills.
+`mem_limit`, restarts and OOM kills. The box's Docker uses the containerd image store
+(`Storage Driver: overlayfs`), so cAdvisor reads each container from containerd's
+socket, mounted next to Docker's.
 
-The broker: Aiven's Prometheus integration, turned on in its console (an integration
-endpoint, then enabled on the Kafka service), serves the broker's own metrics over HTTPS
-with a username and password. Prometheus scrapes every broker node, by DNS discovery as
-Aiven's docs show (https://aiven.io/docs/platform/howto/integrations/prometheus-metrics).
-The CA is the project's `ca.pem`, which `deploy.sh` already requires.
-Prometheus doesn't read `.env`, so the password lives in a file beside it, and
-`deploy.sh` checks that the file exists, as it does for `gcp-credentials.json`. The
-dashboard gains a broker row: disk (`disk_used_percent`), CPU, memory, messages in per
-second. Aiven's metrics have no consumer lag; the client metrics from brick 3 do. If the
-trial plan has no Prometheus option, leave the broker out and say so here. If Kafka
-moves to Redpanda on the box (parked), only this scrape job changes.
+The broker is left out: Aiven's free tier has no Prometheus integration (checked
+2026-11-29; see Not doing). If Kafka moves to Redpanda on the box (parked), a scrape job
+here and a broker row on the dashboard add it back.
 
 Then the budget: after a few days of data, lower the limits that sit far above real
 use, and give Postgres and Adminer theirs, so the total fits the budget before Tempo
@@ -322,22 +325,19 @@ arrives (brick 6).
 
 **DoD:** every container in `docker-compose.prod.yaml` appears by name.
 `docker restart cortex-rag-orchestration` shows on the restarts panel within a minute.
-Media's memory reads against its 3g limit. From the box, a `curl` of Aiven's metrics
-endpoint with the CA and the credentials lists metrics; Prometheus's targets show every
-broker node UP, and the broker row has data. A few days later: the `mem_limit`s in
+Media's memory reads against its 3g limit. A few days later: the `mem_limit`s in
 `docker-compose.prod.yaml` add up to the budget or less, every container has one, and
 no container's peak is within 10% of its new limit.
 
 #### 5. Alerts — ⬜
 
-Grafana-managed rules and the contact point, provisioned from the repo. Seven rules: a
+Grafana-managed rules and the contact point, provisioned from the repo. Five rules: a
 service or container down for 2 minutes (a failed scrape for the four services, cAdvisor
 no longer seeing it for the rest); a container restarted or OOM-killed; a container's
 memory above 90% of its limit for 10 minutes; disk above 85%; a service with no
 connection to the broker for 5 minutes (Boot has no Kafka health check, so
-`/actuator/health` stays UP when the broker goes); Aiven's metrics endpoint unreachable
-for 5 minutes (the broker is off: the trial ending looks like this); broker disk above
-85% (shorten retention, or change plan). Two traps: a stopped container's cAdvisor
+`/actuator/health` stays UP when the broker goes; the trial ending looks like this
+too). Two traps: a stopped container's cAdvisor
 series vanishes, and Grafana doesn't fire on a series that is gone, so compare against
 the expected names; and a container without a limit has no ratio to compare.
 
@@ -345,8 +345,8 @@ the expected names; and a container without a limit has no ratio to compare.
 `docker start` → resolved. `docker stop db-admin` (harmless to stop) → the
 container-down alert. A restart → the restart alert. The broker-connection metric is
 chosen in dev: stop the local Kafka and see which client metric drops to 0. The memory,
-disk and three broker rules each fire once with a temporarily changed threshold, and
-then the threshold goes back.
+disk and broker-connection rules each fire once with a temporarily changed threshold,
+and then the threshold goes back.
 
 ### Slice 2 — follow one file
 
@@ -554,9 +554,8 @@ later.
 2. `docker stop cortex-gateway`. UptimeRobot's alert arrives. Start it, and the recovery
    notice arrives.
 3. In Grafana (through the tunnel), Prometheus's targets are all UP: the four services,
-   node-exporter, cAdvisor and every Aiven broker node. The Box dashboard shows the
-   broker's disk, and the `mem_limit`s in `docker-compose.prod.yaml` add up to 10 GB or
-   less.
+   node-exporter and cAdvisor. The `mem_limit`s in `docker-compose.prod.yaml` add up to
+   10 GB or less.
 4. Upload a 2–3 minute video with speech in the browser, and take its `fileId` from the
    file page's URL.
 5. In Grafana, search Tempo for that `fileId`. Exactly one trace comes back. It holds
