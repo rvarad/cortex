@@ -52,6 +52,25 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Logs and start/stop/restart GUI. No login of its own: reach it only through the SSH tunnel.
+  dozzle:
+    image: amir20/dozzle:v11.4.3
+    container_name: dozzle
+    mem_limit: 64m
+    restart: always
+    environment:
+      - DOZZLE_ENABLE_ACTIONS=true
+    volumes:
+      # Full Docker API, so root on the box. ":ro" would not limit it (Dozzle docs); the tunnel is the guard.
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "127.0.0.1:8086:8080" # never drop the 127.0.0.1: Docker's rules bypass the host firewall
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   redis:
     image: redis:8-alpine
     container_name: redis
