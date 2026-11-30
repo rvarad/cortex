@@ -7,7 +7,7 @@ and revised: the broker is watched too, logs move to the host's journal and get 
 2026-11-29: Dozzle moved from brick 2 to brick 1, so containers can be stopped and
 restarted from a GUI before anything else lands.
 The Decisions below are proposals until Varad confirms them. Brick 4 waits for its
-budget step (a few days of data); brick 5 is built meanwhile. Next: brick 5. Decisions are made in a separate session from the building: a
+budget step (a few days of data, about 2026-12-02); then Slice 1 merges. Next: brick 4's budget step. Decisions are made in a separate session from the building: a
 brick that needs one this plan doesn't make stops there, and the question goes to Open
 questions.
 **Branch:** production-hardening
@@ -332,7 +332,16 @@ Media's memory reads against its 3g limit. A few days later: the `mem_limit`s in
 `docker-compose.prod.yaml` add up to the budget or less, every container has one, and
 no container's peak is within 10% of its new limit.
 
-#### 5. Alerts — ⬜
+#### 5. Alerts — ✅
+
+Done 2026-11-30. Five rules provisioned, email through Gmail SMTP. Stopping
+`cortex-rag-orchestration` and `db-admin` sent the down email and, on start, the
+resolved one; a restart from Dozzle sent the restart email. Memory, disk and broker
+rules each fired once with lowered thresholds (`2f6c937`, reverted in `12b9c02`).
+Broker metric: ingestion's `kafka_consumer_connection_count` 3 → 0 with the local
+Kafka stopped, and back above 0 when it started. Found on the way: recreating Grafana without a volume forgot firing
+alerts, so no resolved email came; `grafana-data` fixed it, proven by a deploy while
+`db-admin`'s alert fired. Grafana 198.4 MiB of 256 MiB with alerting on.
 
 Grafana-managed rules and the contact point, provisioned from the repo. Five rules: a
 service or container down for 2 minutes (a failed scrape for the four services, cAdvisor
