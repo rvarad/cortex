@@ -24,6 +24,7 @@ services:
   postgres-db:
     image: pgvector/pgvector:pg15
     container_name: postgres-db
+    mem_limit: 1g # peak 91 MiB; generous on purpose: if Postgres is killed, every service fails with it
     restart: always
     environment:
       - POSTGRES_DB=postgres
@@ -41,6 +42,7 @@ services:
   db-admin:
     image: adminer:latest
     container_name: db-admin
+    mem_limit: 64m
     restart: always
     ports:
       - "127.0.0.1:8085:8080"
@@ -131,7 +133,7 @@ services:
   grafana:
     image: grafana/grafana:13.3.1
     container_name: grafana
-    mem_limit: 256m
+    mem_limit: 512m # Tempo's datasource and two more dashboards still to come
     restart: always
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD} # used only when grafana-data is new; later: grafana cli admin reset-admin-password

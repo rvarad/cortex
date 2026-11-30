@@ -1,13 +1,14 @@
 # Observability
 
-**Status:** Not started; nothing built. Drafted 2026-11-28 after a read of the code on
+**Status:** Slice 1 built and checked on the box; Slices 2 and 3 not started. Drafted 2026-11-28 after a read of the code on
 `master` (`f549e33`), then checked against the code and the library jars the same day
 and revised: the broker is watched too, logs move to the host's journal and get a GUI
 (Dozzle), the cost and failure counts were corrected, and a memory budget was added.
 2026-11-29: Dozzle moved from brick 2 to brick 1, so containers can be stopped and
 restarted from a GUI before anything else lands.
-The Decisions below are proposals until Varad confirms them. Brick 4 waits for its
-budget step (a few days of data, about 2026-12-02); then Slice 1 merges. Next: brick 4's budget step. Decisions are made in a separate session from the building: a
+The Decisions below are proposals until Varad confirms them. Slice 1 is done
+(2026-11-30). Next: Slice 1 merges to `master`, the box goes back to `master`, and
+Slice 2 starts with brick 6. Decisions are made in a separate session from the building: a
 brick that needs one this plan doesn't make stops there, and the question goes to Open
 questions.
 **Branch:** production-hardening
@@ -183,18 +184,18 @@ those failures countable and traceable.
   framework behaviour (`test-brick`: don't test it).
 - **Who writes tests** — as in failure-boundaries: Claude, in a fresh session with
   `test-brick`; Varad reviews and runs them.
-- **How much memory** — every container's `mem_limit` together stays within 10 GB of
-  the box's 12 GB; the rest is the OS, Docker and the deploy's image builds. Budget with
-  the limits, not today's use: every JVM may grow its heap to 75% of its limit
-  (`-XX:MaxRAMPercentage=75.0` in each Dockerfile). Today's limits add up to 8.0 GB,
-  with Postgres and Adminer unlimited. The new containers get about 1.6 GB: Prometheus
-  and Tempo 512 MB each, Grafana and cAdvisor 256 MB each, Dozzle and node-exporter
-  64 MB each. Brick 4's numbers decide the rest, before Tempo arrives in brick 6. The
-  proposal, if they agree: frontend 1 GB → 512 MB, gateway 1 GB → 768 MB, Postgres
-  768 MB, Adminer 64 MB, for about 9.7 GB in all. Ingestion is the next cut if more room
-  is needed; Postgres is the last, because a database that hits its limit is killed and
-  every service fails with it. Kafka on Redpanda (parked) would need about 1 GB more:
-  it doesn't fit without further cuts.
+- **How much memory** — every container's `mem_limit` together stays within 12 GB of
+  the box's 24 GB; the rest is the OS, Docker and the deploy's image builds. (The box
+  predates Oracle's smaller free tier. Until 2026-11-30 this said 10 of 12 GB, with cuts
+  to the frontend and gateway that needed days of data first.) Budget with the limits,
+  not today's use: every JVM may grow its heap to 75% of its limit
+  (`-XX:MaxRAMPercentage=75.0` in each Dockerfile). After bricks 1–5 the limits add up
+  to 9.1 GB, with Postgres and Adminer unlimited; Tempo adds 512 MB in brick 6. Nothing
+  is cut. Brick 4 gives Postgres 1 GB and Adminer 64 MB, and raises Grafana to 512 MB
+  (77% of 256 MB with alerting on, before Slices 2 and 3 add Tempo and two dashboards):
+  about 10.9 GB in all once Tempo arrives. Postgres is never the one squeezed: a
+  database that hits its limit is killed, and every service fails with it. Kafka on
+  Redpanda (parked) would need about 1 GB more: it fits, just.
 - **When it merges** — the box deploys `master`, and a box check needs the code on the
   box. So the box runs the working branch while its checks run, and goes back to
   `master` after the merge: for that time it is the staging server. A brick checked on
@@ -309,7 +310,18 @@ and `/actuator/health` still answers 200 with `UP`. The box's public IP doesn't 
 on 5432 (`Test-NetConnection <ip> -Port 5432` fails), and Adminer, through the tunnel,
 still logs in to `postgres-db`. `mvn -B verify` green.
 
-#### 4. Host and container metrics — ⬜
+#### 4. Host and container metrics — ✅
+
+Done 2026-11-30. Every container listed by name; a restart of
+`cortex-rag-orchestration` showed as 1; media read 14.4% of 3 GB at rest. node-exporter
+8.2 MiB of 64, cAdvisor 162.9 MiB of 256, neither restarted. Peaks over a 7–8 minute
+video upload and chat questions (`max_over_time` of the working set over 2 h): media
+1008 MiB (33% of 3 GB), rag 458 (30%), ingestion 422 (41%), gateway 333 (33%),
+cAdvisor 172 (67%), Grafana 167 (65% of 256), Prometheus 102 (20%), Postgres 91,
+frontend 42 (4%), Dozzle 41 (65%), swag 40 (16%), node-exporter 10, Adminer 8, Redis 7.
+None within 10% of its limit. Postgres got 1 GB, Adminer 64 MB, Grafana 512 MB: 14
+limits, 10.44 GiB, 10.94 GiB with Tempo. Also on the box, outside this repo:
+`hos-trip-planner-backend-1`, 188 MiB, no limit; it uses box memory beyond the budget.
 
 node-exporter and cAdvisor, scraped by Prometheus. cAdvisor needs host mounts and
 privileges; pick a version whose image has an arm64 build. One dashboard, provisioned
@@ -322,15 +334,19 @@ The broker is left out: Aiven's free tier has no Prometheus integration (checked
 2026-11-29; see Not doing). If Kafka moves to Redpanda on the box (parked), a scrape job
 here and a broker row on the dashboard add it back.
 
-Then the budget: after a few days of data, lower the limits that sit far above real
-use, and give Postgres and Adminer theirs, so the total fits the budget before Tempo
-arrives (brick 6).
+Then the budget (Decisions). Nothing is cut, so there are no days of data to wait for,
+and with one user an idle week shows only idle peaks. Peaks come from work, so make the
+work happen: upload a 2–3 minute video with speech and ask a chat question, then read
+every container's peak on the Box dashboard. Postgres gets 1 GB and Adminer 64 MB,
+Grafana goes to 512 MB, and any container whose peak came within 10% of its limit goes
+up too. The new limit recreates Postgres (seconds down; the data stays in its volume),
+so deploy with no upload in flight.
 
 **DoD:** every container in `docker-compose.prod.yaml` appears by name.
 `docker restart cortex-rag-orchestration` shows on the restarts panel within a minute.
-Media's memory reads against its 3g limit. A few days later: the `mem_limit`s in
-`docker-compose.prod.yaml` add up to the budget or less, every container has one, and
-no container's peak is within 10% of its new limit.
+Media's memory reads against its 3g limit. After the upload and the chat question,
+every container has a `mem_limit`, they add up to 12 GB or less with Tempo's 512 MB
+counted, and no container's peak is within 10% of its limit.
 
 #### 5. Alerts — ✅
 
@@ -567,7 +583,7 @@ later.
    notice arrives.
 3. In Grafana (through the tunnel), Prometheus's targets are all UP: the four services,
    node-exporter and cAdvisor. The `mem_limit`s in `docker-compose.prod.yaml` add up to
-   10 GB or less.
+   12 GB or less.
 4. Upload a 2–3 minute video with speech in the browser, and take its `fileId` from the
    file page's URL.
 5. In Grafana, search Tempo for that `fileId`. Exactly one trace comes back. It holds
