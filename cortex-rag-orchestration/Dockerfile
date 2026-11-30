@@ -6,7 +6,7 @@ WORKDIR /app
 COPY . .
 
 # Build only the ingestion module and its dependencies (like cortex-common)
-RUN mvn install -pl cortex-common -DskipTests && \
+RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn install -pl cortex-common -DskipTests && \
     mvn package -pl cortex-rag-orchestration -am -DskipTests
 
 # Run stage

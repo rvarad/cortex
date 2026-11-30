@@ -1,9 +1,13 @@
+# Allow-list: the Java builds copy the whole context (COPY . .), so anything else here
+# (docs, grafana/, prometheus/, compose files) would break their cache and rebuild all four.
+*
+!pom.xml
+!cortex-common/
+!cortex-gateway/
+!cortex-ingestion/
+!cortex-media-processing-service/
+!cortex-rag-orchestration/
+
 **/target/
 **/.mvn/
-**/.git/
 **/node_modules/
-.dockerignore
-Dockerfile
-docker-compose.yaml
-swag_config/
-.env
