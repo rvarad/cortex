@@ -134,7 +134,7 @@ services:
     mem_limit: 256m
     restart: always
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD} # used only when grafana-data is new; later: grafana cli admin reset-admin-password
       - GF_SERVER_ROOT_URL=http://localhost:8087 # links in alert emails open through the tunnel
       # Alert emails through Gmail. The password is a Gmail app password, never the account's own.
       - GF_SMTP_ENABLED=true
@@ -148,6 +148,9 @@ services:
       - GF_PLUGINS_DISABLE_PLUGINS=grafana-lokiexplore-app,grafana-pyroscope-app,grafana-exploretraces-app,grafana-metricsdrilldown-app,grafana-advisor-app,elasticsearch,zipkin,opentsdb,stackdriver,mssql,jaeger,loki,mysql,influxdb,cloudwatch,grafana-postgresql-datasource,grafana-pyroscope-datasource
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      # Alert states live here. Without it, every deploy (which recreates Grafana) forgets
+      # firing alerts, and they never send their resolved email.
+      - grafana-data:/var/lib/grafana
     ports:
       - "127.0.0.1:8087:3000" # never drop the 127.0.0.1: tunnel only, like Adminer and Dozzle
     depends_on:
@@ -337,3 +340,4 @@ services:
 volumes:
   postgres-data:
   prometheus-data:
+  grafana-data:

@@ -165,8 +165,11 @@ those failures countable and traceable.
   single-file bind mount keeps the old one until the container restarts
   (`nginx/cortex.conf` is one; it works because `deploy.sh` restarts swag). A changed
   config needs a container restart; `up -d` doesn't notice a changed mounted file, so
-  `deploy.sh` restarts these containers too. Prometheus and Tempo keep their data in
-  named volumes, or every recreate wipes the history. Tempo keeps traces for 7 days, set
+  `deploy.sh` recreates these containers too (recreate, not restart: a restart fires the
+  restart alert). Prometheus and Tempo keep their data in named volumes, or every
+  recreate wipes the history. Grafana does too: its database holds the alert states,
+  and without it a deploy forgets firing alerts, which then never send their resolved
+  email (seen 2026-11-30). Tempo keeps traces for 7 days, set
   in its config; brick 12 makes the logs reach back further.
 - **Alerts** — Grafana-managed rules and one contact point. Few rules, each with
   something to do when it fires. The contact point is email, where UptimeRobot's alerts
