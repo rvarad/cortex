@@ -103,7 +103,7 @@ groups:
               refId: A
               instant: true
               # A container without a limit reports 0 or a huge number: no ratio, so it is left out.
-              expr: 100 * container_memory_working_set_bytes{name!=""} / (container_spec_memory_limit_bytes{name!=""} > 0 < 1e15) > 90
+              expr: 100 * container_memory_working_set_bytes{name!=""} / (container_spec_memory_limit_bytes{name!=""} > 0 < 1e15) > 0 # TEST: revert to > 90
           - *above-zero
 
       - uid: disk-high
@@ -121,7 +121,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: 100 * (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) > 85
+              expr: 100 * (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) > 0 # TEST: revert to > 85
           - *above-zero
 
       - uid: broker-lost
@@ -140,5 +140,5 @@ groups:
               refId: A
               instant: true
               # Candidate metric: confirm in dev (stop the local Kafka, this must drop to 0), brick 5 DoD.
-              expr: (max by (job) (kafka_consumer_connection_count) == bool 0) > 0
+              expr: (max by (job) (kafka_consumer_connection_count) >= bool 0) > 0 # TEST: revert to == bool 0
           - *above-zero
