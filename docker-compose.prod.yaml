@@ -157,6 +157,23 @@ services:
       - "127.0.0.1:8087:3000" # never drop the 127.0.0.1: tunnel only, like Adminer and Dozzle
     depends_on:
       - prometheus
+      - tempo
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Traces. Not published: the services send to it and Grafana reads it, over the Docker network.
+  tempo:
+    image: grafana/tempo:2.9.5 # last 2.x; tempo/tempo.yaml is written for 2.x, check it before a 3.x bump
+    container_name: tempo
+    mem_limit: 512m
+    restart: always
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./tempo:/etc/tempo:ro # a directory, not the file: git pull replaces files, and a file mount keeps the old one
+      - tempo-data:/var/tempo # the image makes /var/tempo owned by Tempo's user; a new volume copies that
     logging:
       driver: "json-file"
       options:
@@ -343,3 +360,4 @@ volumes:
   postgres-data:
   prometheus-data:
   grafana-data:
+  tempo-data:

@@ -11,7 +11,7 @@ The Decisions below are proposals until Varad confirms them. Slice 1 is done
 Slice 2 starts with brick 6. Decisions are made in a separate session from the building: a
 brick that needs one this plan doesn't make stops there, and the question goes to Open
 questions.
-**Branch:** production-hardening
+**Branch:** production-hardening (Slice 1); observability-slice-2 (Slices 2 and 3)
 **Started:** 2026-11-28
 
 ## Goal
