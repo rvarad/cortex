@@ -426,7 +426,7 @@ trace, not two. In Redpanda Console (`localhost:8090`), the record on
 `cortex.file.ingested.media` carries a `traceparent` header. That header is the whole
 mechanism; look at it.
 
-#### 8. The trace crosses media's threads — ⬜
+#### 8. The trace crosses media's threads — ✅ in dev (2026-12-01); box check at the slice's end
 
 `BackgroundTask` carries the current observation the way it carries MDC: captured on
 the caller's thread, restored in the task, and the thread's own put back afterwards

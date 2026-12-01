@@ -55,6 +55,8 @@ import com.cortex.cortex_media_processing_service.service.processing.UploadStatu
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import io.micrometer.context.ContextSnapshot;
+import io.micrometer.context.ContextSnapshotFactory;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -281,16 +283,19 @@ public class MediaProcessingService {
       }
 
       // Tasks the job waits for (ADR-0014, 2026-10-16): a failure comes back to it through get().
-      watcher = new FutureTask<>(() -> {
+      // Not BackgroundTask, so they carry the trace themselves; every upload worker the
+      // dispatcher starts takes its trace from the dispatcher's thread.
+      ContextSnapshot jobTrace = ContextSnapshotFactory.builder().build().captureAll();
+      watcher = new FutureTask<>(jobTrace.wrap(() -> {
         MDC.put("fileId", fileId.toString()); // a new thread has no MDC
         startDirectoryWatcher(processContext);
         return null;
-      });
-      dispatcher = new FutureTask<>(() -> {
+      }));
+      dispatcher = new FutureTask<>(jobTrace.wrap(() -> {
         MDC.put("fileId", fileId.toString());
         startUploadDispatcher(processContext);
         return null;
-      });
+      }));
       Thread.startVirtualThread(watcher);
       Thread.startVirtualThread(dispatcher);
       List<Future<Void>> helpers = List.of(watcher, dispatcher);

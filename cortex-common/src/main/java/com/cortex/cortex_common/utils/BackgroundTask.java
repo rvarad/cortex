@@ -4,6 +4,9 @@ import java.util.Map;
 
 import org.slf4j.MDC;
 
+import io.micrometer.context.ContextSnapshot;
+import io.micrometer.context.ContextSnapshotFactory;
+import io.micrometer.observation.contextpropagation.ObservationThreadLocalAccessor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -13,11 +16,21 @@ import lombok.extern.slf4j.Slf4j;
  * wrapping it would log the same failure twice.
  *
  * <p>Two jobs, together so no thread can have one without the other: carry the caller's MDC
- * ({@code fileId} and friends) onto the new thread, and make sure a failure ends in one ERROR line
- * with those ids instead of a stack trace on stderr that nothing reads.
+ * ({@code fileId} and friends) and trace (the current observation) onto the new thread, and make
+ * sure a failure ends in one ERROR line with those ids instead of a stack trace on stderr that
+ * nothing reads.
  */
 @Slf4j
 public final class BackgroundTask {
+
+  // Only the trace: other libraries register contexts too (Spring Security its SecurityContext),
+  // and carrying those onto background threads is a change nobody asked for.
+  // clearMissing: the task runs with exactly the caller's trace, or none. Like the MDC below, nothing
+  // a pool thread kept from an earlier task leaks into this one.
+  private static final ContextSnapshotFactory SNAPSHOTS = ContextSnapshotFactory.builder()
+      .captureKeyPredicate(ObservationThreadLocalAccessor.KEY::equals)
+      .clearMissing(true)
+      .build();
 
   private BackgroundTask() {
   }
@@ -41,10 +54,12 @@ public final class BackgroundTask {
     // Captured now, on the caller's thread: by the time the task runs, the caller's MDC may
     // have moved on.
     Map<String, String> callerContext = MDC.getCopyOfContextMap();
+    ContextSnapshot callerTrace = SNAPSHOTS.captureAll();
 
     return () -> {
       Map<String, String> previousContext = MDC.getCopyOfContextMap();
       setContext(callerContext);
+      ContextSnapshot.Scope traceScope = callerTrace.setThreadLocals();
 
       try {
         task.run();
@@ -62,6 +77,9 @@ public final class BackgroundTask {
         log.error("[{}] failed with an Error", name, e);
         throw e;
       } finally {
+        // Closed here, not by try-with-resources: that would close it before the catch blocks,
+        // and the ERROR line would lose the trace id.
+        traceScope.close();
         // Restored, not cleared: if the task ever runs on the caller's own thread (a
         // caller-runs rejection policy), clearing would wipe the caller's ids.
         setContext(previousContext);
