@@ -440,7 +440,7 @@ runs with that observation current, and afterwards the thread's own is back (mir
 the MDC tests). Live, in dev: the webhook's trace holds media's `media-chunk-uploaded`
 sends, and an upload worker's log line carries the trace id. `mvn -B verify` green.
 
-#### 9. Spans worth looking at in media — ⬜
+#### 9. Spans worth looking at in media — ✅ in dev (2026-12-03); box check at the slice's end
 
 An observation for the media job, and one for each of its stages as `processMedia`
 actually divides them (probe, chunking, normalisation, uploads, cleanup, or whatever the

@@ -43,6 +43,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import io.micrometer.observation.ObservationRegistry;
 
 /**
  * A media job is a fire-and-forget task: the Kafka listener hands it to the executor and returns
@@ -79,7 +80,8 @@ class MediaJobBoundaryTest {
       mock(MediaChunkRepository.class),
       fileMetadataRepository,
       kafkaTemplate,
-      new ObjectMapper());
+      new ObjectMapper(),
+      ObservationRegistry.NOOP);
 
   private final ThreadPoolTaskExecutor executor = new MediaProcessingConfig().mediaProcessingExecutor();
 
