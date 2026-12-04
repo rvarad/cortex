@@ -1,5 +1,6 @@
 package com.cortex.cortex_ingestion.dto;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import lombok.AllArgsConstructor;
@@ -21,4 +22,6 @@ public class FileResponseDTO {
   private String fileStatus;
   private String rejectionReason;
   private String playbackStatus;
+  // When the upload was started (the row's creation). An Instant, so the browser shows it in its own zone.
+  private Instant createdAt;
 }

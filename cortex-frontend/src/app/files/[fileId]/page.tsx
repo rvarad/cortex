@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useParams } from "next/navigation";
 import { getFiles, subscribeToPipelineEvents } from "@/lib/api";
-import type { MediaManifest, PipelineStreamEvent } from "@/lib/types";
+import type { FileItem, MediaManifest, PipelineStreamEvent } from "@/lib/types";
 import { formatDuration } from "@/lib/helpers";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -369,8 +369,16 @@ export default function GlassboxTimelinePage() {
   const [streamErrored, setStreamErrored] = useState(false);
   const [fileGone, setFileGone] = useState(false);
   const [chunks, setChunks] = useState<Record<number, ChunkState>>({});
+  const [file, setFile] = useState<FileItem | null>(null);
 
   const eventSourceRef = useRef<EventSource | null>(null);
+
+  // For the header's name and upload time. There is no one-file endpoint, so it comes from the list.
+  useEffect(() => {
+    getFiles()
+      .then((files) => setFile(files.find((f) => f.fileId === fileId) ?? null))
+      .catch(() => {}); // the header then shows no name; the timeline still works
+  }, [fileId]);
 
   useEffect(() => {
     let received = false;
@@ -629,7 +637,16 @@ export default function GlassboxTimelinePage() {
               {badge.label}
             </Badge>
           </h1>
-          <p className="text-sm text-muted-foreground font-mono">ID: {fileId}</p>
+          {file && (
+            <p className="text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">{file.fileDisplayName}</span>
+              {" · Uploaded "}
+              {new Date(file.createdAt).toLocaleString(undefined, {
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
+            </p>
+          )}
         </div>
 
         {/* Action button once complete */}

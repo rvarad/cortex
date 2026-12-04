@@ -1,6 +1,7 @@
 package com.cortex.cortex_ingestion.service;
 
 import com.cortex.cortex_ingestion.repository.PipelineEventRepository;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -40,6 +41,9 @@ public class FilesService {
               .fileStatus(file.getFileStatus().isFailed() ? FileStatusEnum.FAILED.name() : file.getFileStatus().name())
               .rejectionReason(file.getRejectionReason() != null ? file.getRejectionReason().name() : null)
               .playbackStatus(file.getPlaybackStatus() != null ? file.getPlaybackStatus().name() : null)
+              // createdAt is a LocalDateTime from this service's own clock (FileMetadata.onCreate):
+              // read back in the same zone it was written in.
+              .createdAt(file.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant())
               .build();
         }).collect(Collectors.toList());
   }
