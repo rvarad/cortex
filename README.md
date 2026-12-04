@@ -162,6 +162,7 @@ If you have 5 minutes, this page is enough. To go deeper, read in this order:
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | How it works: the parts, sign-in, one upload, chat, limits |
 | [CONTEXT.md](CONTEXT.md) | The words that mean something specific here |
+| [docs/development.md](docs/development.md) | How to run and test it on your machine |
 | [AGENTS.md](AGENTS.md) | How work is done here: commands, traps, and where each kind of doc goes |
 
 Then, when you need them:

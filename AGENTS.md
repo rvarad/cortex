@@ -1,7 +1,8 @@
 # Cortex
 
 Java 21 / Spring Boot 3.5.x (differs per module; check its `pom.xml`) / Spring AI 1.1.2. Five Maven modules plus a Next.js
-frontend. `README.md` says what it does.
+frontend. `README.md` says what it does. `docs/architecture.md`: how the services, data and
+sign-in fit together. `docs/development.md`: running and testing locally.
 
 ## Commands
 
@@ -26,7 +27,8 @@ cd cortex-frontend && npm run dev | build | lint
   `spring-boot-starter-parent` directly, so versions are set per module, not
   inherited from the root.
 - **CI runs on `master`, `production-hardening` and `development` and PRs to `master` only.** Pushes to a feature branch run
-  nothing. Run `mvn -B verify` locally or open the PR.
+  nothing. Run `mvn -B verify` locally or open the PR. CI runs only the Maven build: after a
+  frontend change, run `npm run lint` and `npm run build` yourself.
 - **ripgrep respects `.gitignore`, which excludes every `application-dev.properties`
   and `application-dev.yaml`.**
   A search that finds no occurrence of a config key proves nothing. Open the file.
