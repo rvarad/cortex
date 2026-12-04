@@ -467,7 +467,7 @@ see brick 6) → ingestion → media → rag, and every chunk has vision, transc
 embedding spans. At Slice 2's box check, the same in prod, and record a screen capture of
 the trace for the README.
 
-#### 11. A chat question is one trace — ⬜
+#### 11. A chat question is one trace — ✅ in dev (2026-12-04), no code: free after brick 8; box check at the slice's end
 
 The agent's path: `/conversations/{id}/messages` → `SseEvents.answering` (so
 `BackgroundTask`) → each model round and tool call, observed by Spring AI → search's
