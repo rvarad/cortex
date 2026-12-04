@@ -97,8 +97,9 @@ CI does not lint the frontend.
 
 **From:** keeping Kafka up as the Aiven trial lapses.
 **Why not then:** not now, by choice; the Aiven broker is still up. A migration, not a fix.
-**What would bring it back:** The broker is powered off.
-Kafka has no free tier there, and the paid floor is ~$200/mo.
+**What would bring it back:** The broker is powered off, or the free tier's limits get in
+the way. It now runs on Aiven's free tier, with no end date (125 KB/s each way, 5 topics);
+the paid floor is ~$200/mo.
 
 Shape when taken up: Redpanda is Kafka wire-compatible, so it is config, not code — point
 `spring.kafka.bootstrap-servers` at a single-node Redpanda in compose, create the topics,
@@ -106,3 +107,61 @@ done; ADR-0014's boundary handlers are untouched. It is also a net deletion — 
 Docker network drops the mTLS keystores (the JKS generation and `changeit` passwords in
 `deploy.sh`). Single node has no replication, which matches the in-flight loss ADR-0014
 already accepts: do not add replication.
+
+## Authenticate the upload webhook
+
+**From:** docs-update, 2026-12-04
+**Why not then:** Low risk. The gateway and ingestion let anyone post to
+`/api/v1/webhook/**` (both `SecurityConfig` files). An object name holds a random UUID, so a
+forged call can't guess one. With a known name, it can start a second job for a file still
+processing (see "Make the webhook idempotent").
+
+Shape when taken up: a Pub/Sub push subscription can attach a Google-signed OIDC token for a
+service account. The webhook then checks its signature, audience and email.
+
+## Remove media's unused AI libraries, settings and keys
+
+**From:** docs-update, 2026-12-04
+**Why not then:** Harmless. Media's code has called no model since the AI work moved to rag
+(`6943c9b`). But its `pom.xml` still has `google-genai` and two Spring AI starters, its
+properties files set their models and keys, and the prod compose passes it the Groq and
+Gemini keys. Remove them in one change, then check that media starts: a starter left
+behind may fail without its key. Then drop the note in `docs/development.md`.
+
+## Remove the unused document topic
+
+**From:** docs-update, 2026-12-04
+**Why not then:** Harmless. `KafkaProducerService.determineTopic` sends any upload that is
+not video or audio to `cortex.file.ingested.document`. Uploads accept only video and audio
+(`GcsStorageService.ALLOWED_CONTENT_TYPES`), and nothing listens on that topic. It doesn't
+exist on the broker, so the change is code and config only.
+
+## Build and lint the frontend in CI
+
+**From:** docs-update, 2026-12-04
+**Why not then:** Fix the dashboard's lint error (above) first, or the new lint step fails
+at once. Today `ci.yaml` runs only `mvn -B verify`, so a change that breaks
+`npm run build` reaches `master` unseen.
+
+## Back up the database
+
+**From:** docs-update, 2026-12-04
+**Why not then:** Never set up. Postgres keeps everything in one Docker volume on the box
+(`postgres-data`), with no copy anywhere else. If the box or its disk is lost, the users,
+file rows, transcripts, embeddings and chats go with it. The media files stay in GCS, but
+nothing lists them.
+
+## Let rag process 3 chunks at once in prod
+
+**From:** docs-update, 2026-12-04
+**Why not then:** Found while writing the docs, and the gain is not measured. Rag's
+listener runs 3 threads (`OrchestrationService`, `concurrency = "3"`), but on Aiven
+`media-chunk-uploaded` has one partition, so only one thread gets work. Locally the topic
+has 3 partitions.
+
+Shape when taken up: give the topic 3 partitions on Aiven, and have media send each chunk
+event with its `chunkId` as the key (the `media-chunk-uploaded` send in
+`MediaProcessingService`). Without a key, the producer sends about 16 KB of records to one
+partition before it switches, so one file's chunks still land together. Rag's rate
+limiters already cap vision at 1 call a second and transcription at 20 a minute
+(`VisionService`, `TranscriptionService`). Check Groq's audio-seconds limits too.

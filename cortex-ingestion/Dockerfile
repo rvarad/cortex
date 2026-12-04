@@ -20,6 +20,6 @@ COPY --from=build --chown=app:app /app/cortex-ingestion/target/cortex-ingestion-
 USER app
 
 # Expose the application port
-EXPOSE 8080
+EXPOSE 8081
 
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]

@@ -25,6 +25,6 @@ COPY --from=build --chown=app:app /app/cortex-media-processing-service/target/co
 USER app
 
 # Expose the application port
-EXPOSE 8081
+EXPOSE 8082
 
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0",  "-jar", "app.jar"]

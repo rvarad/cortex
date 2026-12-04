@@ -48,6 +48,35 @@ searchable and ends `COMPLETED` with playback `UNAVAILABLE`. _Not_: a file whose
 work is all done but whose completion check never ran again — that file is stuck,
 and running the check again completes it.
 
+**terminal**
+A file status the pipeline never changes: `COMPLETED`, `REJECTED`, `FOR_CLEANUP`, `FAILED`,
+`FOR_DELETION` (`FileStatusEnum`). Only the sweep and Delete move a file out of one (ADR-0015).
+
+**glass box**
+The live timeline of a file's processing, shown on its page. Every service sends events to
+it. A lost event leaves a gap in the timeline; it never fails the file.
+_Not_: the file's status. The `file_metadata` row is the truth about a file.
+
+**completion trigger**
+An event after which ingestion checks whether a file is complete: `CHUNKING_COMPLETE`,
+`EMBEDDING_COMPLETE`, `NORMALISATION_COMPLETE` or `NORMALISATION_FAILED`. If one is lost, the
+sweep runs the check later (ADR-0014, 2026-10-30 amendment).
+
+**boundary**
+A place where work enters a service: an HTTP request, a Kafka record, a background task we
+start, a gRPC call, an SSE stream. The only place a failure is logged as an error (ADR-0014).
+
+**sweep**
+Ingestion's scheduled job (`Sweep`). Rule 1 fails a file that has been silent too long, rule
+2 removes a failed file's data, rule 3 removes a deleted file. **Silence** is the time since
+a file's last pipeline event (ADR-0016).
+_Avoid_: sweeper, cleanup job.
+
+**normalization**
+Making a copy of an upload that browsers can play, when the original can't play as it is
+(ADR-0006). Code spells it `normalisation` (`NORMALISATION_*`, `normalisationSlots`). The
+event names are stored in the database, so the code keeps that spelling.
+
 **context window**
 The model's input limit. Always two words.
 _Not_: `MediaProcessingContext`, the per-job state object in media-processing —
@@ -68,9 +97,15 @@ Work seen while building something and set aside, that may be done later. Kept i
 _Avoid_: follow-up, backlog.
 _Not_: a plan's Not doing item that will never be done. That one goes with its plan.
 
+**the box**
+The one production server, an Oracle Cloud ARM machine that runs every container. A **box
+check** is a check run there with the working branch deployed, before the merge: for that
+time, the box is the staging server.
+
 ## Flagged ambiguities
 
 - "step" meant both a unit of work and an SSE status event. Resolved: a unit of
   work is a **brick**; what the user sees while the agent works is a **step event**.
 - "source" meant both the original upload and a cited chunk. Resolved: the upload
   is the **original**; a cited chunk is a **source**.
+- "sweeper" (ADR-0014) and "sweep" (ADR-0016) named one job. Resolved: **sweep**.

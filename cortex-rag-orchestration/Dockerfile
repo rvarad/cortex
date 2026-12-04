@@ -5,7 +5,7 @@ WORKDIR /app
 # Copy the entire project for multi-module build
 COPY . .
 
-# Build only the ingestion module and its dependencies (like cortex-common)
+# Build only the rag-orchestration module and its dependencies (like cortex-common)
 RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn install -pl cortex-common -DskipTests && \
     mvn package -pl cortex-rag-orchestration -am -DskipTests
 

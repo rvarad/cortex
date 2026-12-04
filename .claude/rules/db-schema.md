@@ -6,9 +6,9 @@ paths:
 
 # Schema changes
 
-`cortex-ingestion` owns every Flyway migration — `src/main/resources/db/migration/`,
-currently `V1`–`V12`. It owns them even for tables it never reads. There is no
-second migration directory anywhere in the repo.
+`cortex-ingestion` owns every Flyway migration — `src/main/resources/db/migration/`.
+It owns them even for tables it never reads. There is no second migration directory
+anywhere in the repo.
 
 All three JPA services run `spring.jpa.hibernate.ddl-auto=validate`. Nothing
 auto-creates or auto-alters a column, in any environment.
@@ -35,7 +35,7 @@ The check is starting the service against a real database:
 
 ## Rules for the migrations themselves
 
-- **Applied migrations are immutable.** Never edit `V1`–`V9` or renumber them.
+- **Applied migrations are immutable.** Never edit or renumber a migration that has run.
   Flyway checksums them; an edited file fails on the next startup against any
   database that already ran it. A change to an existing table is a new version.
 - Next version number is `max + 1`, no gaps.

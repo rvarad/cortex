@@ -267,3 +267,27 @@ the frontend.
 arriving together at the end. Separating Vertex from the SDK needs a direct
 `streamGenerateContent` call (the chat model authenticates with the GCP service
 account, not an API key). Left to the model-change work, which touches the same call.
+
+## 2026-12-04 — A Pub/Sub subscription is deleted after 31 days without activity, unless it is set never to expire
+
+**Area:** gcp
+**Cost:** Until the subscription was made again, no upload in prod could start.
+
+**What was seen.** On 2026-10-22, the prod push subscription `cortex-file-ingested-push` no
+longer existed.
+
+**What was actually happening.** Every Pub/Sub subscription has an expiration policy. By
+default, a subscription with no subscriber activity for 31 days is deleted, and a demo with
+no uploads for a month has none. The topic then has no subscription and drops each upload
+notification, so the webhook is never called.
+
+**How it was found.** The subscription was missing when it was opened to raise its ack
+deadline (`docs/plans/failure-boundaries.md`, Done when, step 0).
+
+**What changed.** It was made again with `--expiration-period=never`, an ack deadline of 600 s
+and a retry backoff of 10–600 s. `gcloud pubsub subscriptions describe
+cortex-file-ingested-push` now shows `expirationPolicy: {}`, which means never (checked
+2026-12-04). The command is in [operations.md](../operations.md#first-time-setup).
+
+**The general lesson.** In a project with little traffic, create every Pub/Sub subscription
+with `--expiration-period=never`.

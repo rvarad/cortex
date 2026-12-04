@@ -1,5 +1,5 @@
 services:
-  # Nginx Reverse Proxy + SSL (DuckDNS)
+  # nginx reverse proxy, Let's Encrypt certificate and fail2ban, behind Cloudflare
   swag:
     image: linuxserver/swag:latest
     container_name: swag
