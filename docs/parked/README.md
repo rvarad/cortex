@@ -106,3 +106,17 @@ done; ADR-0014's boundary handlers are untouched. It is also a net deletion — 
 Docker network drops the mTLS keystores (the JKS generation and `changeit` passwords in
 `deploy.sh`). Single node has no replication, which matches the in-flight loss ADR-0014
 already accepts: do not add replication.
+
+## Process one file's chunks in parallel in rag
+
+**From:** observability brick 10, 2026-12-04
+**Why not then:** It changes how the pipeline runs, not what it shows. Today rag takes
+a file's chunks one at a time, though its listener has `concurrency = "3"` and the topic
+3 partitions. Media sends `media-chunk-uploaded` with no key, so the producer's sticky
+partitioner puts a whole file's events in one partition, and one consumer gets them all.
+In dev trace `3a3e0145`, all 5 chunks were on partition 0, offsets 4–8: about 40 s each,
+3.5 minutes in rag, and media had finished in 16 s. A key per chunk (the chunkId) would
+spread them, but triples the vision and transcription calls in flight, and nobody has
+checked that against the model quotas. The prod broker's partition count was not checked.
+**What would bring it back:** Waiting for rag is the slow part of an upload that matters
+to someone, or a file long enough that its chunks queue for many minutes.
