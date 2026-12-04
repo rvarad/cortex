@@ -124,7 +124,8 @@ flowchart LR
 - Every query is scoped to the signed-in user: another user's file or chat answers 404. Media
   goes through short-lived signed URLs, issued only after an ownership check
   ([ADR-0001](docs/adr/0001-playback-via-signed-gcs-url.md)).
-- Only `/actuator/health` is public. nginx reads the real client IP from Cloudflare, so
+- Of the actuator endpoints, only `/actuator/health` is public: nginx answers 404 for the
+  rest, so metrics stay inside the box. nginx reads the real client IP from Cloudflare, so
   fail2ban never bans the CDN.
 
 ### Production

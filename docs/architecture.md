@@ -151,7 +151,8 @@ session, the answer is 401, and the signed-in pages send the user back to the ho
 ### What needs no sign-in
 
 - **The upload webhook** (`/api/v1/webhook/notify-upload`). Google calls it when a file lands
-  in storage. Nothing checks who calls it: this is a known gap.
+  in storage. Nothing checks who calls it: this is a known gap
+  ([parked](parked/README.md#authenticate-the-upload-webhook)).
 - **`/actuator/health`**, which the uptime monitor checks. Other `/actuator` paths, such as
   the metrics, answer 404 from outside. Prometheus reads them from inside the server.
 
@@ -197,9 +198,9 @@ can reach them.
    [ADR-0007](adr/0007-normalization-runs-parallel-to-chunking.md)).
 6. ffmpeg cuts the file into 60-second chunks: a video part and a sound part. Each chunk is
    uploaded to storage, saved as a row, and announced on Kafka.
-7. RAG takes the chunks in turn: up to 3 at once, but one file's chunks usually go one at a
-   time. Gemini describes the video while Groq writes down the speech. Then both texts
-   become one **embedding** (see [AI models](#ai-models)), saved with the chunk.
+7. RAG takes the chunks one at a time in prod (see [Limits](#limits)). Gemini describes the
+   video while Groq writes down the speech. Then both texts become one **embedding** (see
+   [AI models](#ai-models)), saved with the chunk.
 8. After each step, ingestion checks: are all chunks done, and is the playable copy ready
    or given up? If yes, the file is `COMPLETED`.
 
@@ -389,7 +390,7 @@ Each limit links to the file where it is set.
 | Playable copies made at once | 2 | [`MediaProcessingService`](../cortex-media-processing-service/src/main/java/com/cortex/cortex_media_processing_service/service/MediaProcessingService.java) (`MAX_CONCURRENT_NORMALISATIONS`) |
 | Chunk uploads at once | 5 | [`MediaProcessingService`](../cortex-media-processing-service/src/main/java/com/cortex/cortex_media_processing_service/service/MediaProcessingService.java) (`MAX_CONCURRENT_UPLOADS`) |
 | Time limit for one ffmpeg run | 30 minutes | [`MediaProcessingService`](../cortex-media-processing-service/src/main/java/com/cortex/cortex_media_processing_service/service/MediaProcessingService.java) (`FFMPEG_PROCESSING_TIMEOUT_M`) |
-| Chunks in RAG at once | Up to 3; one file's chunks usually go one at a time | [`OrchestrationService`](../cortex-rag-orchestration/src/main/java/com/cortex/cortex_rag_orchestration/service/OrchestrationService.java) (`concurrency`) |
+| Chunks in RAG at once | 1 in prod, where the topic has one partition. Locally up to 3, but one file's chunks usually go one at a time. | [`OrchestrationService`](../cortex-rag-orchestration/src/main/java/com/cortex/cortex_rag_orchestration/service/OrchestrationService.java) (`concurrency`), and the topic's partition count |
 | Video descriptions | 1 call per second | [`VisionService`](../cortex-rag-orchestration/src/main/java/com/cortex/cortex_rag_orchestration/service/VisionService.java) (`inferenceRateLimiter`) |
 | Wait for description and transcript; for the embedding | 200 seconds; 45 seconds | [`OrchestrationService`](../cortex-rag-orchestration/src/main/java/com/cortex/cortex_rag_orchestration/service/OrchestrationService.java) (`INFERENCE_TIMEOUT_SECONDS`, `EMBED_TIMEOUT_SECONDS`) |
 | Speech-to-text tries | 3 | [`TranscriptionService`](../cortex-rag-orchestration/src/main/java/com/cortex/cortex_rag_orchestration/service/TranscriptionService.java) (`maxRetries`) |

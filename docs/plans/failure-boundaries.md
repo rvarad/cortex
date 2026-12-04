@@ -4,13 +4,12 @@
 (bricks 12–17). Done when steps 0–4 run on 2026-10-22; they found two defects, now
 bricks 18–19 (below Slice 3), both done. All Done when steps pass (2026-10-23).
 Brick 11's browser check found brick 20 (a failed login showed a 500); brick 20 is
-done and checked in the browser (2026-10-25). Next: merge to `master` after the demo.
+done and checked in the browser (2026-10-25). Merged to `master` on 2026-10-27 (`ef562a3`).
 Every media thread, the media job, and each conversation answer run inside
 `BackgroundTask`; every Kafka listener reports a failed or unreadable record once,
 through the shared `KafkaFailures` report, and moves on; every Kafka send waits for
 the broker.
-**Branch:** reliability-hardening (not merged to `master` until after the demo; prod
-deploys from `master`)
+**Branch:** reliability-hardening (merged to `master` on 2026-10-27)
 **Started:** 2026-10-05
 
 ## Goal
