@@ -131,7 +131,7 @@ groups:
         noDataState: OK
         execErrState: Error
         annotations:
-          summary: A service's Kafka consumers have had no broker connection for 5 minutes. /actuator/health stays UP in this case. The Aiven trial ending looks like this too.
+          summary: A service's Kafka consumers have had no broker connection for 5 minutes. /actuator/health stays UP in this case. An Aiven service that is powered off looks like this too.
         data:
           - refId: A
             datasourceUid: prometheus

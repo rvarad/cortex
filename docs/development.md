@@ -160,3 +160,5 @@ as the entity change. The full rules: [`.claude/rules/db-schema.md`](../.claude/
 
 - [`AGENTS.md`](../AGENTS.md): how work happens here: plans, bricks, ADRs, findings, parked
   work, and the traps.
+- [`operations.md`](operations.md): how prod runs: deploys, alerts, and fixes for known
+  problems.

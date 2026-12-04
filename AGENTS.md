@@ -2,7 +2,8 @@
 
 Java 21 / Spring Boot 3.5.x (differs per module; check its `pom.xml`) / Spring AI 1.1.2. Five Maven modules plus a Next.js
 frontend. `README.md` says what it does. `docs/architecture.md`: how the services, data and
-sign-in fit together. `docs/development.md`: running and testing locally.
+sign-in fit together. `docs/development.md`: running and testing locally. `docs/operations.md`:
+the prod box: deploys, alerts and fixes.
 
 ## Commands
 

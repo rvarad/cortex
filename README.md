@@ -136,6 +136,7 @@ flowchart LR
   rules provisioned from the repo. Alerts and UptimeRobot checks arrive by email.
 - One service owns all 14 Flyway migrations. Every service that uses the database validates
   the schema at startup.
+- How it is deployed, watched and fixed: [docs/operations.md](docs/operations.md).
 
 ### How it's built
 
@@ -168,8 +169,9 @@ If you have 5 minutes, this page is enough. To go deeper, read in this order:
 
 Then, when you need them:
 
-| Folder | Holds |
+| Read | Holds |
 |---|---|
+| [docs/operations.md](docs/operations.md) | How production runs: deploys, alerts, fixes |
 | [docs/adr/](docs/adr/) | Decisions, one per file, with their reasons |
 | [docs/findings/](docs/findings/README.md) | Facts learned by running things |
 | [docs/plans/](docs/plans/) | Plans for features, each with its status at the top |

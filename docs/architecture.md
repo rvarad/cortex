@@ -408,5 +408,6 @@ Each limit links to the file where it is set.
 
 - [`CONTEXT.md`](../CONTEXT.md): the words that mean something specific here.
 - [`docs/development.md`](development.md): how to run and test it on your machine.
+- [`docs/operations.md`](operations.md): how production runs: deploys, alerts and fixes.
 - [`docs/adr/`](adr/): the decisions, one per file, with their reasons.
 - [`docs/findings/`](findings/README.md): facts learned by running things.
