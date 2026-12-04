@@ -454,7 +454,7 @@ made to fail (for example, Kafka stopped mid-chunking, failure-boundaries Done w
 the trace. Media's `/actuator/prometheus` has a timer per stage, free from the same
 observations.
 
-#### 10. The Kafka hop to rag, and rag's model calls — ⬜
+#### 10. The Kafka hop to rag, and rag's model calls — ✅ in dev (2026-12-04); box check at the slice's end
 
 Rag's `OrchestrationService` executor carries the trace context. Vision gets its own
 observation, for latency, errors and its span. Transcription is already observed,
