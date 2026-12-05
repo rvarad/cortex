@@ -8,6 +8,23 @@ exact second.
 **Live demo: [cortex-media.in](https://cortex-media.in).** Sign in with Google. Files can be
 up to 2 GB and 15 minutes long.
 
+## See it work
+
+**Upload and the live pipeline.** Progress shows on the file's tile, then every step streams
+to its timeline: playback copy, chunks, transcripts, embeddings.
+
+https://github.com/user-attachments/assets/77e80cfe-00af-4013-8aac-794ec61bd5fc
+
+**Chat with citations.** The agent reads the attached video and summarises it. Each citation
+jumps the player to its second.
+
+https://github.com/user-attachments/assets/2288eabc-59d7-4374-bd4f-f973e136ef6c
+
+**Ask the whole library.** With no file attached, the agent searches every file and cites its
+source.
+
+https://github.com/user-attachments/assets/105398a4-fc08-439d-b67b-27cf2a8effd5
+
 ## Features
 
 - **Live processing timeline.** Each pipeline step streams to the file page over SSE:
