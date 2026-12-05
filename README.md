@@ -20,9 +20,9 @@ jumps the player to its second.
 
 https://github.com/user-attachments/assets/77e80cfe-00af-4013-8aac-794ec61bd5fc
 
-**Ask the whole library.** With no file attached, the agent searches every file and cites its
+**Ask the whole library.** With no file attached, the agent searches every file and cites its source.
 
-https://github.com/user-attachments/assets/2288eabc-59d7-4374-bd4f-f973e136ef6csource.
+https://github.com/user-attachments/assets/2288eabc-59d7-4374-bd4f-f973e136ef6c
 
 ## Features
 
