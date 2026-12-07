@@ -1,6 +1,6 @@
 # Observability
 
-**Status:** Slice 1 done and merged to `master` (`11ef061`); Slice 2 in progress. Drafted 2026-11-28 after a read of the code on
+**Status:** Slice 1 done and merged to `master` (`11ef061`); Slice 2 done, box check passed 2026-12-07, merging to `master`. Drafted 2026-11-28 after a read of the code on
 `master` (`f549e33`), then checked against the code and the library jars the same day
 and revised: the broker is watched too, logs move to the host's journal and get a GUI
 (Dozzle), the cost and failure counts were corrected, and a memory budget was added.
@@ -464,8 +464,8 @@ because `audioRestClient` is built from Boot's `RestClient.Builder`
 **DoD:** one upload is one trace. In dev, upload a real video with speech; a Tempo
 search for its `fileId` returns exactly one trace. It spans the gateway (or ingestion,
 see brick 6) → ingestion → media → rag, and every chunk has vision, transcription and
-embedding spans. At Slice 2's box check, the same in prod, and record a screen capture of
-the trace for the README.
+embedding spans. At Slice 2's box check, the same in prod. No screen capture for the
+README (Varad, 2026-12-07).
 
 #### 11. A chat question is one trace — ✅ in dev (2026-12-04), no code: free after brick 8; box check at the slice's end
 
@@ -503,15 +503,22 @@ numbers here. The hour holds an upload and a chat question, more than a normal h
 the estimate errs high. If the cap doesn't hold it, the setting goes in the repo with a
 copy step in `deploy.sh`, like `swag/jail.local`.
 
-#### Slice 2's box check — ⬜
+Measured 2026-12-07: the cap is 4.0 GB (the default, 10% of the disk up to 4 GB; no
+`SystemMaxUse` set). The box check's hour, with an upload and a question, was 6 MB as
+`-o export`, so 1146 MB a week; the system's own logs add about 100 MB a week (32 MB on
+2026-05-26 to 1.9 GB on 2026-10-15). About 1.25 GB a week against 4 GB: the journal holds
+about three weeks, so no setting goes in the repo. No lines suppressed by the rate limit.
+
+#### Slice 2's box check — ✅ (2026-12-07)
 
 One sitting, after brick 12 passes in dev (Decisions: When it merges). In this order:
 
 1. On the box, `/var/log/journal` exists (brick 12). Then deploy `observability-slice-2`.
 2. Upload a 2–3 minute video with speech, and ask a chat question.
 3. Bricks 10 and 11, on the box: the upload is one trace, and the question is one trace.
-   Record the screen capture for the README.
-4. Brick 12: the upload's trace id is in each of the four services' `journalctl` lines.
+4. Brick 12: the upload's trace id is in the `journalctl` lines of each service that logs
+   during it: ingestion, media and rag. The gateway logs nothing at INFO for a request it
+   passes on (only dev's Security DEBUG lines did); its part is its span.
    Recreate one service's container (`docker compose -f docker-compose.prod.yaml
    --env-file ../.env up -d --force-recreate cortex-ingestion`); its old lines are still
    there.
@@ -630,5 +637,4 @@ later.
     The box's public IP doesn't answer on 5432.
 11. On the box, remove the Grafana container and deploy again. Datasources, dashboards,
     alert rules and the contact point all come back without a click.
-12. The README's architecture section names the observability stack and links the trace
-    recording (brick 10).
+12. The README's architecture section names the observability stack.
