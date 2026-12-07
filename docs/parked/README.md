@@ -120,3 +120,14 @@ spread them, but triples the vision and transcription calls in flight, and nobod
 checked that against the model quotas. The prod broker's partition count was not checked.
 **What would bring it back:** Waiting for rag is the slow part of an upload that matters
 to someone, or a file long enough that its chunks queue for many minutes.
+
+## Log a lost completion trigger as a WARN, not a failed job
+
+**From:** observability Slice 2, 2026-12-07 (`mvn -B verify` before the box check)
+**Why not then:** It was there before Slice 2, and it is not about tracing. A lost
+trigger is no failure (ADR-0015): the sweep completes the file. The `media.job` span now
+says so, but media's boundary (`BackgroundTask`) logs every exception that reaches it as
+`ERROR [media job] failed`, `CompletionTriggerLostException` too. ADR-0014 gave it its
+own type so a boundary could tell it apart; media's does not. A false alarm only.
+**What would bring it back:** An alert or panel that counts ERROR lines (Slice 3), or
+someone chasing a "failed" file that completed.
