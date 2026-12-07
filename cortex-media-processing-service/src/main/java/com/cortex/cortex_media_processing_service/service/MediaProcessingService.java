@@ -113,16 +113,23 @@ public class MediaProcessingService {
    * file first, here: after runJob's finally, so the job's own threads have stopped.
    */
   public void processMedia(String objectName, UUID fileId, String userId) throws Exception {
-    stage("media.job", fileId).observeChecked(() -> {
-      try {
-        runJob(objectName, fileId, userId);
-      } catch (CompletionTriggerLostException e) {
-        throw e; // Not failed: its work is saved, and the sweep completes the file (ADR-0015).
-      } catch (Exception e) {
-        failFile(fileId, e);
-        throw e;
-      }
-    });
+    // Started by hand, not observeChecked: that marks every exception, and a lost trigger is no
+    // failure. Marked, the dashboard would count a file the sweep completes as a failed one.
+    Observation job = stage("media.job", fileId).start();
+    // Closed in finally, not by try-with-resources: failFile's PIPELINE_FAILED stays under the job.
+    Observation.Scope scope = job.openScope();
+    try {
+      runJob(objectName, fileId, userId);
+    } catch (CompletionTriggerLostException e) {
+      throw e; // Not failed: its work is saved, and the sweep completes the file (ADR-0015).
+    } catch (Exception e) {
+      job.error(e);
+      failFile(fileId, e);
+      throw e;
+    } finally {
+      scope.close();
+      job.stop();
+    }
   }
 
   /**
