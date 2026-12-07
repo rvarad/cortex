@@ -10,3 +10,10 @@ datasources:
     editable: false
     jsonData:
       timeInterval: 15s # the scrape interval in prometheus.yml; keep the two equal
+
+  - name: Tempo
+    type: tempo
+    uid: tempo
+    access: proxy
+    url: http://tempo:3200
+    editable: false

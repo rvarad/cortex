@@ -57,6 +57,31 @@ services:
     networks:
       - cortex-net
 
+  # Traces. Dev keeps none across a recreate: no volume.
+  tempo:
+    image: grafana/tempo:2.9.5
+    container_name: tempo
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./tempo:/etc/tempo:ro
+    ports:
+      - "127.0.0.1:4318:4318" # OTLP, for the services, which run on the host in dev
+    networks:
+      - cortex-net
+
+  # Login admin/admin. Only the datasources: the dashboards and alerts watch the box, so they mean nothing here.
+  grafana:
+    image: grafana/grafana:13.3.1
+    container_name: grafana
+    volumes:
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+    ports:
+      - "127.0.0.1:3001:3000" # 3000 is Next's
+    depends_on:
+      - tempo
+    networks:
+      - cortex-net
+
   db-admin:
     container_name: db-admin
     image: adminer:latest

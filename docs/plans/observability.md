@@ -1,17 +1,16 @@
 # Observability
 
-**Status:** Slice 1 built and checked on the box; Slices 2 and 3 not started. Drafted 2026-11-28 after a read of the code on
+**Status:** Slice 1 done and merged to `master` (`11ef061`); Slice 2 done and merged to `master` (2026-12-07, merge "Merge observability-slice-2"); Slice 3 next. Drafted 2026-11-28 after a read of the code on
 `master` (`f549e33`), then checked against the code and the library jars the same day
 and revised: the broker is watched too, logs move to the host's journal and get a GUI
 (Dozzle), the cost and failure counts were corrected, and a memory budget was added.
 2026-11-29: Dozzle moved from brick 2 to brick 1, so containers can be stopped and
 restarted from a GUI before anything else lands.
-The Decisions below are proposals until Varad confirms them. Slice 1 is done
-(2026-11-30). Next: Slice 1 merges to `master`, the box goes back to `master`, and
-Slice 2 starts with brick 6. Decisions are made in a separate session from the building: a
+The Decisions below are proposals until Varad confirms them. Next: bricks 7–12 in
+dev, then Slice 2's box check in one sitting, then Slice 2 merges. Decisions are made in a separate session from the building: a
 brick that needs one this plan doesn't make stops there, and the question goes to Open
 questions.
-**Branch:** production-hardening
+**Branch:** production-hardening (Slice 1); observability-slice-2 (Slices 2 and 3)
 **Started:** 2026-11-28
 
 ## Goal
@@ -201,7 +200,10 @@ those failures countable and traceable.
   `master` after the merge: for that time it is the staging server. A brick checked on
   the box is committed, deployed, checked, then ticked in the next commit (as brick 1
   is ticked in brick 2's). Slice 1 merges to `master` on its own: it earns its keep the
-  day it lands. Slices 2 and 3 merge together after Done when. Meanwhile the box may run
+  day it lands. Slice 2 goes to the box once, after its last brick: every Slice 2 box
+  check runs then, in one sitting (Slice 2's box check), and the slice merges on its own
+  (decided 2026-11-30). Slice 3 merges
+  after its Done when. Meanwhile the box may run
   the branch for days (brick 15 compares a full day against billing); a fix needed on
   `master` in that time is merged into the branch.
 
@@ -383,7 +385,7 @@ media → rag, with each chunk's vision, transcription and embedding calls as sp
 it can be found from the file's id. A chat question is one trace too. Every log line
 carries its trace id.
 
-#### 6. Tempo, and the first hop — ⬜
+#### 6. Tempo, and the first hop — ✅ in dev (2026-11-30); box check at the slice's end
 
 Tempo in both compose files, Grafana's Tempo datasource provisioned, and Grafana in the
 dev compose on a port other than 3000 (Next's); in dev, Tempo publishes its OTLP port
@@ -406,10 +408,11 @@ localhost). One trace in Tempo holds a gateway span and an ingestion span, and
 ingestion's log line for that request shows the same trace id. If the gateway hop
 breaks anyway, write a finding and let the trace start at ingestion: the pipeline's own
 hops (ingestion → media → rag) are still covered, and fixing the gateway hop is its own
-decision. In prod, a day later: the Box dashboard shows no service within 10% of its
-memory limit with tracing on, and a Tempo search shows no `/actuator` traces.
+decision. In prod, at Slice 2's box check: the Box dashboard shows no container's peak within
+10% of its limit with tracing on, and a Tempo search shows no `/actuator` traces. No
+day of waiting: peaks come from work (brick 4), and scrapes come every 15 seconds.
 
-#### 7. The Kafka hop to media — ⬜
+#### 7. The Kafka hop to media — ✅ in dev (2026-12-01); box check at the slice's end
 
 Media and rag get brick 6's tracing setup: the bridge, the exporter, sampling, the
 endpoint and the `/actuator` exclusion. Producer and listener observation on in
@@ -423,7 +426,7 @@ trace, not two. In Redpanda Console (`localhost:8090`), the record on
 `cortex.file.ingested.media` carries a `traceparent` header. That header is the whole
 mechanism; look at it.
 
-#### 8. The trace crosses media's threads — ⬜
+#### 8. The trace crosses media's threads — ✅ in dev (2026-12-01); box check at the slice's end
 
 `BackgroundTask` carries the current observation the way it carries MDC: captured on
 the caller's thread, restored in the task, and the thread's own put back afterwards
@@ -437,7 +440,7 @@ runs with that observation current, and afterwards the thread's own is back (mir
 the MDC tests). Live, in dev: the webhook's trace holds media's `media-chunk-uploaded`
 sends, and an upload worker's log line carries the trace id. `mvn -B verify` green.
 
-#### 9. Spans worth looking at in media — ⬜
+#### 9. Spans worth looking at in media — ✅ in dev (2026-12-03); box check at the slice's end
 
 An observation for the media job, and one for each of its stages as `processMedia`
 actually divides them (probe, chunking, normalisation, uploads, cleanup, or whatever the
@@ -451,7 +454,7 @@ made to fail (for example, Kafka stopped mid-chunking, failure-boundaries Done w
 the trace. Media's `/actuator/prometheus` has a timer per stage, free from the same
 observations.
 
-#### 10. The Kafka hop to rag, and rag's model calls — ⬜
+#### 10. The Kafka hop to rag, and rag's model calls — ✅ in dev (2026-12-04); box check at the slice's end
 
 Rag's `OrchestrationService` executor carries the trace context. Vision gets its own
 observation, for latency, errors and its span. Transcription is already observed,
@@ -461,10 +464,10 @@ because `audioRestClient` is built from Boot's `RestClient.Builder`
 **DoD:** one upload is one trace. In dev, upload a real video with speech; a Tempo
 search for its `fileId` returns exactly one trace. It spans the gateway (or ingestion,
 see brick 6) → ingestion → media → rag, and every chunk has vision, transcription and
-embedding spans. Once it works in prod too, record a screen capture of the trace for
-the README.
+embedding spans. At Slice 2's box check, the same in prod. No screen capture for the
+README (Varad, 2026-12-07).
 
-#### 11. A chat question is one trace — ⬜
+#### 11. A chat question is one trace — ✅ in dev (2026-12-04), no code: free after brick 8; box check at the slice's end
 
 The agent's path: `/conversations/{id}/messages` → `SseEvents.answering` (so
 `BackgroundTask`) → each model round and tool call, observed by Spring AI → search's
@@ -478,7 +481,7 @@ AI 1.1.2's Gemini stream takes its parent only from Reactor's context
 tool call. The long silence before the answer (finding 2026-11-27) shows as the duration
 of the last round's span.
 
-#### 12. Logs outlive traces — ⬜
+#### 12. Logs outlive traces — ✅ in dev (2026-12-07); box check at the slice's end
 
 Every log line carries `traceId` and `spanId`. Boot 3.5 adds them once a tracer is
 present, in their own slot (`logging.pattern.correlation`), so the custom
@@ -490,12 +493,42 @@ which keeps lines across new containers: `journalctl CONTAINER_NAME=<name>` read
 and `docker logs` still reads the current container. `redis` and `swag`, which have no
 rotation today, move too.
 
-**DoD:** a log line from each of the four services shows a trace id. After a deploy that
-rebuilds a service, its lines from before the deploy are still in `journalctl`. The
-journal is persistent (`/var/log/journal` exists). Measure a day of logs, check that
-the journal's size cap holds Tempo's 7 days with margin, and write the numbers here. If
-it doesn't, the setting goes in the repo with a copy step in `deploy.sh`, like
-`swag/jail.local`.
+**DoD:** in dev, a log line from each of the four services shows a trace id. The rest is
+on the box, at Slice 2's box check. The journal is persistent (`/var/log/journal`
+exists). After a service's container is recreated, its lines from before are still in
+`journalctl`. Measure the box check's hour of logs (`journalctl --since "1 hour ago" -o
+export | wc -c`; `--disk-usage` grows in megabyte steps, too coarse for an hour), scale
+it to 7 days, check that the journal's size cap holds that with margin, and write the
+numbers here. The hour holds an upload and a chat question, more than a normal hour, so
+the estimate errs high. If the cap doesn't hold it, the setting goes in the repo with a
+copy step in `deploy.sh`, like `swag/jail.local`.
+
+Measured 2026-12-07: the cap is 4.0 GB (the default, 10% of the disk up to 4 GB; no
+`SystemMaxUse` set). The box check's hour, with an upload and a question, was 6 MB as
+`-o export`, so 1146 MB a week; the system's own logs add about 100 MB a week (32 MB on
+2026-05-26 to 1.9 GB on 2026-10-15). About 1.25 GB a week against 4 GB: the journal holds
+about three weeks, so no setting goes in the repo. No lines suppressed by the rate limit.
+
+#### Slice 2's box check — ✅ (2026-12-07)
+
+One sitting, after brick 12 passes in dev (Decisions: When it merges). In this order:
+
+1. On the box, `/var/log/journal` exists (brick 12). Then deploy `observability-slice-2`.
+2. Upload a 2–3 minute video with speech, and ask a chat question.
+3. Bricks 10 and 11, on the box: the upload is one trace, and the question is one trace.
+4. Brick 12: the upload's trace id is in the `journalctl` lines of each service that logs
+   during it: ingestion, media and rag. The gateway logs nothing at INFO for a request it
+   passes on (only dev's Security DEBUG lines did); its part is its span.
+   Recreate one service's container (`docker compose -f docker-compose.prod.yaml
+   --env-file ../.env up -d --force-recreate cortex-ingestion`); its old lines are still
+   there.
+5. Brick 6: no `/actuator` traces, and no container's peak within 10% of its limit.
+6. Brick 12: the hour's logs, scaled to 7 days, against the journal's cap. And no lines
+   dropped by journald's rate limit (`journalctl -u systemd-journald | grep -i
+   suppressed`): every container's log reaches it through one sender, the Docker daemon.
+
+Then `mvn -B verify` green (CI runs nothing on pushes to `observability-slice-2`; a PR to
+`master` runs it), tick this check, merge to `master`, and put the box back on `master`.
 
 ### Slice 3 — what it costs, and where it fails
 
@@ -604,5 +637,4 @@ later.
     The box's public IP doesn't answer on 5432.
 11. On the box, remove the Grafana container and deploy again. Datasources, dashboards,
     alert rules and the contact point all come back without a click.
-12. The README's architecture section names the observability stack and links the trace
-    recording (brick 10).
+12. The README's architecture section names the observability stack.

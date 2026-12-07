@@ -20,11 +20,15 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import io.micrometer.observation.NullObservation;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 
 /**
  * BackgroundTask is the boundary for fire-and-forget threads (ADR-0014), so these tests check the
  * boundary's whole contract: a failure becomes exactly one ERROR line carrying the stack trace and
- * the caller's ids, nothing escapes onto the thread, and the thread's MDC is left as it was found.
+ * the caller's ids, nothing escapes onto the thread, the task runs in the caller's trace, and the
+ * thread's MDC and trace are left as they were found.
  *
  * <p>Log lines are checked as captured logback events, not as printed text: the event has the
  * level, the exception and the MDC as fields, whatever the log pattern happens to print.
@@ -192,6 +196,137 @@ class BackgroundTaskTest {
     assertThat(flagAfterwards.get()).isTrue();
   }
 
+  // ---- The trace: the current observation is carried the way the MDC is ----
+
+  /**
+   * One handler, so the registry is not a no-op: a registry with no handlers hands out
+   * Observation.NOOP for everything, and every "same observation" check would pass by accident.
+   * The current observation lives in one static thread-local shared by every registry, so this
+   * registry sees what BackgroundTask sets.
+   */
+  private final ObservationRegistry registry = ObservationRegistry.create();
+
+  {
+    registry.observationConfig().observationHandler(context -> true);
+  }
+
+  @Test
+  void taskWrappedInsideAnObservation_runsWithItCurrent_evenAfterTheCallerHasStoppedIt() throws InterruptedException {
+    // MediaEventConsumer hands the media job off and returns: the listener's observation stops
+    // minutes before the job is done. The job's spans must still join the listener's trace.
+    Observation listener = Observation.start("listener", registry);
+    AtomicReference<Observation> seenByTask = new AtomicReference<>();
+    Runnable wrapped;
+    try (Observation.Scope scope = listener.openScope()) {
+      wrapped = BackgroundTask.of("media job", () -> seenByTask.set(registry.getCurrentObservation()));
+    }
+    listener.stop();
+
+    Thread thread = Thread.ofPlatform().start(wrapped);
+    thread.join();
+
+    assertThat(seenByTask.get()).isSameAs(listener);
+  }
+
+  @Test
+  void pooledThread_hasNoObservationLeftOver_afterAFailingOrSucceedingTask_soTheNextFileStartsItsOwnTrace()
+      throws Exception {
+    // mediaProcessingExecutor has two threads, and they run every file's job. A trace left on one
+    // would pull the next file's job into this file's trace.
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+
+    try {
+      Observation job = Observation.start("job", registry);
+      Runnable failing;
+      Runnable succeeding;
+      try (Observation.Scope scope = job.openScope()) {
+        failing = BackgroundTask.of("failing", () -> {
+          throw new IllegalStateException("boom");
+        });
+        succeeding = BackgroundTask.of("succeeding", () -> {
+        });
+      }
+
+      pool.submit(failing).get();
+      assertThat(observationOn(pool)).as("after a failing task").isNull();
+
+      pool.submit(succeeding).get();
+      assertThat(observationOn(pool)).as("after a succeeding task").isNull();
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  void threadWithItsOwnObservation_runsTheTaskInTheCallersTrace_andGetsItsOwnBackAfterwards()
+      throws InterruptedException {
+    Observation caller = Observation.start("caller", registry);
+    Runnable wrapped;
+    AtomicReference<Observation> seenByTask = new AtomicReference<>();
+    try (Observation.Scope scope = caller.openScope()) {
+      wrapped = BackgroundTask.of("upload worker", () -> seenByTask.set(registry.getCurrentObservation()));
+    }
+
+    Observation threadsOwn = Observation.start("thread's own", registry);
+    AtomicReference<Observation> currentAfterwards = new AtomicReference<>();
+    Thread thread = Thread.ofPlatform().start(() -> {
+      try (Observation.Scope scope = threadsOwn.openScope()) {
+        wrapped.run();
+        currentAfterwards.set(registry.getCurrentObservation());
+      }
+    });
+    thread.join();
+
+    assertThat(seenByTask.get()).as("during the task").isSameAs(caller);
+    assertThat(currentAfterwards.get()).as("after the task").isSameAs(threadsOwn);
+  }
+
+  @Test
+  void taskRunOnTheCallersOwnThread_leavesTheCallersObservationInPlace() {
+    // Mirrors the MDC test. No executor here uses a caller-runs policy today; if one ever does,
+    // the caller must come out in the trace it is in now, not the one it wrapped under, not none.
+    Observation whenWrapped = Observation.start("when wrapped", registry);
+    Runnable wrapped;
+    try (Observation.Scope scope = whenWrapped.openScope()) {
+      wrapped = BackgroundTask.of("caller-runs", () -> {
+      });
+    }
+
+    Observation callerNow = Observation.start("caller now", registry);
+    try (Observation.Scope scope = callerNow.openScope()) {
+      wrapped.run();
+
+      assertThat(registry.getCurrentObservation()).isSameAs(callerNow);
+    }
+  }
+
+  @Test
+  void taskWrappedWithNoObservation_runsInNoTrace_evenOnAThreadThatHasOne_andLeavesThatOneInPlace()
+      throws InterruptedException {
+    // Most callers have no observation. The task must not crash on that, and must not borrow the
+    // trace of whatever ran on its thread before. Micrometer marks "no trace" over an existing one
+    // with a NullObservation (whose isNoop() is false), so "no trace" here is null or that.
+    AtomicReference<String> seenByTask = new AtomicReference<>(); // stays null if the task never ran
+    Runnable wrapped = BackgroundTask.of("upload worker", () -> {
+      Observation current = registry.getCurrentObservation();
+      seenByTask.set(current == null || current instanceof NullObservation ? "no trace" : "saw " + current);
+    });
+
+    Observation threadsOwn = Observation.start("thread's own", registry);
+    AtomicReference<Observation> currentAfterwards = new AtomicReference<>();
+    Thread thread = Thread.ofPlatform().start(() -> {
+      try (Observation.Scope scope = threadsOwn.openScope()) {
+        wrapped.run();
+        currentAfterwards.set(registry.getCurrentObservation());
+      }
+    });
+    thread.join();
+
+    assertThat(errorEvents()).isEmpty();
+    assertThat(seenByTask.get()).as("during the task").isEqualTo("no trace");
+    assertThat(currentAfterwards.get()).as("after the task").isSameAs(threadsOwn);
+  }
+
   private List<ILoggingEvent> errorEvents() {
     return captured.list.stream()
         .filter(event -> event.getLevel() == Level.ERROR)
@@ -201,5 +336,10 @@ class BackgroundTaskTest {
   /** Reads the MDC as the pool's thread sees it, by running a probe on that same thread. */
   private static Map<String, String> mdcOn(ExecutorService pool) throws Exception {
     return pool.submit(MDC::getCopyOfContextMap).get();
+  }
+
+  /** The observation current on the pool's thread, read by a probe run on that same thread. */
+  private Observation observationOn(ExecutorService pool) throws Exception {
+    return pool.submit(registry::getCurrentObservation).get();
   }
 }

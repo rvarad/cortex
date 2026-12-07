@@ -113,6 +113,6 @@ echo "🚀 Starting Docker containers..."
 docker compose -f docker-compose.prod.yaml --env-file ../.env up -d --build --remove-orphans
 # up -d doesn't notice a changed mounted config file; recreating makes these re-read theirs.
 # Recreate, not restart: a restart counts as one in Grafana's restart alert, on every deploy.
-docker compose -f docker-compose.prod.yaml --env-file ../.env up -d --force-recreate --no-deps swag prometheus grafana
+docker compose -f docker-compose.prod.yaml --env-file ../.env up -d --force-recreate --no-deps swag prometheus grafana tempo
 
 echo "✅ Deployment complete!"

@@ -72,6 +72,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.core.AppenderBase;
+import io.micrometer.observation.ObservationRegistry;
 
 /**
  * The real job on a real video: what fails it, and what doesn't.
@@ -120,7 +121,8 @@ class MediaJobUploadFailuresTest {
   private final KafkaTemplate<String, Object> kafkaTemplate = mock(KafkaTemplate.class);
 
   private final MediaProcessingService mediaProcessingService = new MediaProcessingService(
-      gcsStorageService, mediaChunkRepository, fileMetadataRepository, kafkaTemplate, new ObjectMapper());
+      gcsStorageService, mediaChunkRepository, fileMetadataRepository, kafkaTemplate, new ObjectMapper(),
+      ObservationRegistry.NOOP);
 
   private final ThreadPoolTaskExecutor executor = new MediaProcessingConfig().mediaProcessingExecutor();
 

@@ -9,6 +9,8 @@ import com.google.genai.types.Content;
 import com.google.genai.types.GenerateContentResponse;
 import com.google.genai.types.Part;
 
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -23,6 +25,8 @@ public class VisionService {
   private final Client genAiClient;
 
   private final GcsStorageService gcsStorageService;
+
+  private final ObservationRegistry observationRegistry;
 
   private final RateLimiter inferenceRateLimiter = RateLimiter.create(1);
 
@@ -63,8 +67,12 @@ public class VisionService {
 
     inferenceRateLimiter.acquire();
 
-    GenerateContentResponse response = genAiClient.models.generateContent(MODEL_NAME,
-        Content.fromParts(Part.fromUri(gcsUri, "video/mp4"), Part.fromText(VIDEO_ANALYSIS_PROMPT)), null);
+    // Observed by hand: the genai client has no instrumentation, unlike transcription (Boot's
+    // RestClient.Builder) and embedding (Spring AI). After the rate limiter, so the span is the call.
+    GenerateContentResponse response = Observation.createNotStarted("rag.vision", observationRegistry)
+        .lowCardinalityKeyValue("model", MODEL_NAME)
+        .observe(() -> genAiClient.models.generateContent(MODEL_NAME,
+            Content.fromParts(Part.fromUri(gcsUri, "video/mp4"), Part.fromText(VIDEO_ANALYSIS_PROMPT)), null));
 
     return response.text();
   }

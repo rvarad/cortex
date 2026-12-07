@@ -33,6 +33,8 @@ export interface FileItem {
   /** Only set when fileStatus is REJECTED. */
   rejectionReason: RejectionReason | null;
   playbackStatus: PlaybackStatus | null;
+  /** When the upload was started, as an ISO-8601 instant (UTC). */
+  createdAt: string;
 }
 
 export interface PlaybackUrlResponse {

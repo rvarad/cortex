@@ -55,6 +55,10 @@ import com.cortex.cortex_media_processing_service.service.processing.UploadStatu
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import io.micrometer.context.ContextSnapshot;
+import io.micrometer.context.ContextSnapshotFactory;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -72,6 +76,8 @@ public class MediaProcessingService {
   private final KafkaTemplate<String, Object> kafkaTemplate;
 
   private final ObjectMapper objectMapper;
+
+  private final ObservationRegistry observationRegistry;
 
   @Value("${app.kafka.topic.pipeline-events}")
   private String pipelineEventsTopic;
@@ -107,14 +113,32 @@ public class MediaProcessingService {
    * file first, here: after runJob's finally, so the job's own threads have stopped.
    */
   public void processMedia(String objectName, UUID fileId, String userId) throws Exception {
+    // Started by hand, not observeChecked: that marks every exception, and a lost trigger is no
+    // failure. Marked, the dashboard would count a file the sweep completes as a failed one.
+    Observation job = stage("media.job", fileId).start();
+    // Closed in finally, not by try-with-resources: failFile's PIPELINE_FAILED stays under the job.
+    Observation.Scope scope = job.openScope();
     try {
       runJob(objectName, fileId, userId);
     } catch (CompletionTriggerLostException e) {
       throw e; // Not failed: its work is saved, and the sweep completes the file (ADR-0015).
     } catch (Exception e) {
+      job.error(e);
       failFile(fileId, e);
       throw e;
+    } finally {
+      scope.close();
+      job.stop();
     }
+  }
+
+  /**
+   * A span and a timer for one part of the job. The fileId is high-cardinality: on the span, so
+   * Tempo finds the file's trace from it, and never a metric tag (one time series per file).
+   */
+  private Observation stage(String name, UUID fileId) {
+    return Observation.createNotStarted(name, observationRegistry)
+        .highCardinalityKeyValue("fileId", fileId.toString());
   }
 
   /**
@@ -160,7 +184,8 @@ public class MediaProcessingService {
         return;
       }
 
-      MediaFileManifestDTO manifestDTO = probeMediaFile(streamUrl, fileId);
+      MediaFileManifestDTO manifestDTO = stage("media.probe", fileId)
+          .observeChecked(() -> probeMediaFile(streamUrl, fileId));
       if (manifestDTO.isCorrupted()) {
         // WARN: a rejected upload is the user's input, not our failure.
         log.warn("Media file is corrupted: {}", objectName);
@@ -241,22 +266,25 @@ public class MediaProcessingService {
                     .message("Generating playback version").build());
 
             try {
-              Path local = null;
-              if (plan.equals(NormalisationEnum.REMUX)) {
-                local = remuxFile(streamUrl, workDir);
-              } else if (plan.equals(NormalisationEnum.TRANSCODE_AUDIO)) {
-                local = transcodeAudio(streamUrl, workDir);
-              } else {
-                local = transcodeVideo(streamUrl, workDir);
-              }
+              // Inside the try: a failure escapes the span, which records it, before the catch keeps it.
+              stage("media.normalisation", fileId).observeChecked(() -> {
+                Path local = null;
+                if (plan.equals(NormalisationEnum.REMUX)) {
+                  local = remuxFile(streamUrl, workDir);
+                } else if (plan.equals(NormalisationEnum.TRANSCODE_AUDIO)) {
+                  local = transcodeAudio(streamUrl, workDir);
+                } else {
+                  local = transcodeVideo(streamUrl, workDir);
+                }
 
-              String extension = plan.equals(NormalisationEnum.TRANSCODE_AUDIO) ? ".m4a" : ".mp4";
-              String contentType = plan.equals(NormalisationEnum.TRANSCODE_AUDIO) ? "audio/mp4" : "video/mp4";
-              String destinationObjectName = "playback/" + fileId + extension;
-              gcsStorageService.uploadFile(destinationObjectName, local, contentType);
+                String extension = plan.equals(NormalisationEnum.TRANSCODE_AUDIO) ? ".m4a" : ".mp4";
+                String contentType = plan.equals(NormalisationEnum.TRANSCODE_AUDIO) ? "audio/mp4" : "video/mp4";
+                String destinationObjectName = "playback/" + fileId + extension;
+                gcsStorageService.uploadFile(destinationObjectName, local, contentType);
 
-              fileMetadataRepository.updatePlaybackReady(fileId, destinationObjectName);
-              Files.deleteIfExists(local);
+                fileMetadataRepository.updatePlaybackReady(fileId, destinationObjectName);
+                Files.deleteIfExists(local);
+              });
             } catch (Exception e) { // Carrying on is correct: the file stays searchable, only playback is lost.
               if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
@@ -281,16 +309,19 @@ public class MediaProcessingService {
       }
 
       // Tasks the job waits for (ADR-0014, 2026-10-16): a failure comes back to it through get().
-      watcher = new FutureTask<>(() -> {
+      // Not BackgroundTask, so they carry the trace themselves; every upload worker the
+      // dispatcher starts takes its trace from the dispatcher's thread.
+      ContextSnapshot jobTrace = ContextSnapshotFactory.builder().build().captureAll();
+      watcher = new FutureTask<>(jobTrace.wrap(() -> {
         MDC.put("fileId", fileId.toString()); // a new thread has no MDC
         startDirectoryWatcher(processContext);
         return null;
-      });
-      dispatcher = new FutureTask<>(() -> {
+      }));
+      dispatcher = new FutureTask<>(jobTrace.wrap(() -> {
         MDC.put("fileId", fileId.toString());
         startUploadDispatcher(processContext);
         return null;
-      });
+      }));
       Thread.startVirtualThread(watcher);
       Thread.startVirtualThread(dispatcher);
       List<Future<Void>> helpers = List.of(watcher, dispatcher);
@@ -309,16 +340,19 @@ public class MediaProcessingService {
 
       Thread.startVirtualThread(BackgroundTask.of("ffmpeg output reader", () -> monitorFFmpegOutput(chunking)));
 
-      waitForFFmpegCompletion(chunking, processContext.getLastChunkTimeMS(), helpers);
+      // From ffmpeg's start to its exit. The uploads overlap it, under the job's span, not this one.
+      stage("media.chunking", fileId).observeChecked(() -> {
+        waitForFFmpegCompletion(chunking, processContext.getLastChunkTimeMS(), helpers);
 
-      int exitCode = chunking.exitValue();
-      if (exitCode != 0) {
-        throw new Exception("FFmpeg process failed with exit code: " + exitCode);
-      }
+        int exitCode = chunking.exitValue();
+        if (exitCode != 0) {
+          throw new Exception("FFmpeg process failed with exit code: " + exitCode);
+        }
+      });
 
       log.info("FFmpeg process completed successfully");
 
-      cleanUpWorkingDir(processContext, helpers);
+      stage("media.cleanup", fileId).observeChecked(() -> cleanUpWorkingDir(processContext, helpers));
 
       processContext.getIsRunning().set(false);
 
@@ -767,7 +801,9 @@ public class MediaProcessingService {
   }
 
   private void uploadWorker(MediaProcessingContext processContext, Path chunkPath) {
-    try {
+    // Started by hand, not observeChecked: the catch below keeps the failure, so it is recorded there.
+    Observation upload = stage("media.chunk.upload", processContext.getFileId()).start();
+    try (Observation.Scope scope = upload.openScope()) {
       UUID fileId = processContext.getFileId();
       String objectName = processContext.getObjectName();
       String fileName = chunkPath.getFileName().toString();
@@ -832,11 +868,13 @@ public class MediaProcessingService {
       if (e instanceof InterruptedException) {
         Thread.currentThread().interrupt();
       }
+      upload.error(e);
       log.warn("Upload failed for {}", chunkPath, e);
       processContext.getChunkUploadStatusMap().put(chunkPath.toString(), UploadStatus.FAILED);
       processContext.getChunkUploadFailures().computeIfAbsent(chunkPath.toString(), key -> new CopyOnWriteArrayList<>())
           .add(e);
     } finally {
+      upload.stop();
       uploadSlots.release();
     }
   }

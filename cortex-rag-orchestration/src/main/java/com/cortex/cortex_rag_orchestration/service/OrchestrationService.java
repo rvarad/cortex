@@ -22,6 +22,9 @@ import com.cortex.cortex_common.model.FileStatusEnum;
 import com.cortex.cortex_common.model.PipelineEventEnum;
 import com.cortex.cortex_common.repository.FileMetadataRepository;
 
+import io.micrometer.context.ContextExecutorService;
+import io.micrometer.context.ContextSnapshotFactory;
+import io.micrometer.observation.contextpropagation.ObservationThreadLocalAccessor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -30,7 +33,12 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class OrchestrationService {
 
-  private final ExecutorService executorService = Executors.newVirtualThreadPerTaskExecutor();
+  // Wrapped: each task runs with the listener's trace, so vision, transcription and embedding
+  // join the upload's trace instead of each starting one of its own. Only the trace, as in
+  // BackgroundTask: no other registered context (Spring Security's) is carried.
+  private final ExecutorService executorService = ContextExecutorService.wrap(
+      Executors.newVirtualThreadPerTaskExecutor(),
+      ContextSnapshotFactory.builder().captureKeyPredicate(ObservationThreadLocalAccessor.KEY::equals).build());
 
   @Value("${app.kafka.topic.pipeline-events}")
   private String pipelineEventsTopic;

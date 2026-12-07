@@ -159,9 +159,26 @@ listener runs 3 threads (`OrchestrationService`, `concurrency = "3"`), but on Ai
 `media-chunk-uploaded` has one partition, so only one thread gets work. Locally the topic
 has 3 partitions.
 
+Seen in traces (observability brick 10). In dev, with 3 partitions and no key, all 5 chunks
+of one file went to partition 0 (trace `3a3e0145`, offsets 4–8): about 40 s each, 3.5
+minutes in rag, while media had finished in 16 s. On the box (2026-12-07), 11 chunks ran
+in rag from +19 s to +204 s; media had finished at +20 s. Three calls in flight have not
+been checked against the model quotas.
+
 Shape when taken up: give the topic 3 partitions on Aiven, and have media send each chunk
 event with its `chunkId` as the key (the `media-chunk-uploaded` send in
 `MediaProcessingService`). Without a key, the producer sends about 16 KB of records to one
 partition before it switches, so one file's chunks still land together. Rag's rate
 limiters already cap vision at 1 call a second and transcription at 20 a minute
 (`VisionService`, `TranscriptionService`). Check Groq's audio-seconds limits too.
+
+## Log a lost completion trigger as a WARN, not a failed job
+
+**From:** observability Slice 2, 2026-12-07 (`mvn -B verify` before the box check)
+**Why not then:** It was there before Slice 2, and it is not about tracing. A lost
+trigger is no failure (ADR-0015): the sweep completes the file. The `media.job` span now
+says so, but media's boundary (`BackgroundTask`) logs every exception that reaches it as
+`ERROR [media job] failed`, `CompletionTriggerLostException` too. ADR-0014 gave it its
+own type so a boundary could tell it apart; media's does not. A false alarm only.
+**What would bring it back:** An alert or panel that counts ERROR lines (Slice 3), or
+someone chasing a "failed" file that completed.

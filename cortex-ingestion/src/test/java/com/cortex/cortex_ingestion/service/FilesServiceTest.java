@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -50,6 +51,7 @@ class FilesServiceTest {
         .fileStatus(FileStatusEnum.FOR_CLEANUP)
         .contentType("video/mp4")
         .userId("user-1")
+        .createdAt(LocalDateTime.now()) // NOT NULL in the table; @PrePersist sets it, and no save runs here
         .build()));
 
     List<FileResponseDTO> files = filesService.getAllFiles("user-1");

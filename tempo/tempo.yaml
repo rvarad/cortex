@@ -1,0 +1,25 @@
+# One Tempo, all in one process (monolithic mode). The same file in dev and prod.
+server:
+  http_listen_port: 3200 # Grafana queries here
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        http:
+          endpoint: 0.0.0.0:4318 # Tempo listens on localhost only unless told otherwise; the services are other containers
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks
+
+compactor:
+  compaction:
+    block_retention: 168h # 7 days of traces
+
+usage_report:
+  reporting_enabled: false # else Tempo sends usage stats to Grafana Labs
