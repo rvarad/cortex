@@ -481,7 +481,7 @@ AI 1.1.2's Gemini stream takes its parent only from Reactor's context
 tool call. The long silence before the answer (finding 2026-11-27) shows as the duration
 of the last round's span.
 
-#### 12. Logs outlive traces — ⬜
+#### 12. Logs outlive traces — ✅ in dev (2026-12-07); box check at the slice's end
 
 Every log line carries `traceId` and `spanId`. Boot 3.5 adds them once a tracer is
 present, in their own slot (`logging.pattern.correlation`), so the custom
@@ -516,7 +516,9 @@ One sitting, after brick 12 passes in dev (Decisions: When it merges). In this o
    --env-file ../.env up -d --force-recreate cortex-ingestion`); its old lines are still
    there.
 5. Brick 6: no `/actuator` traces, and no container's peak within 10% of its limit.
-6. Brick 12: the hour's logs, scaled to 7 days, against the journal's cap.
+6. Brick 12: the hour's logs, scaled to 7 days, against the journal's cap. And no lines
+   dropped by journald's rate limit (`journalctl -u systemd-journald | grep -i
+   suppressed`): every container's log reaches it through one sender, the Docker daemon.
 
 Then `mvn -B verify` green (CI runs nothing on pushes to `observability-slice-2`; a PR to
 `master` runs it), tick this check, merge to `master`, and put the box back on `master`.
