@@ -92,8 +92,12 @@ Beyond the files above, a new box or a new Google Cloud project needs:
 | Disk above 85% | The box's root disk is filling up | [Disk full](#disk-full) |
 | Service has no connection to the Kafka broker | No broker connection for 5 minutes; `/actuator/health` stays UP | [Kafka lost](#kafka-lost) |
 
-- **Logs:** Dozzle at `127.0.0.1:8086`, or `docker logs <container>`. Ingestion, media and RAG
-  put the file id on every line: search for it to follow one file.
+- **Logs:** Dozzle at `127.0.0.1:8086`, or `docker logs <container>`, for the current
+  container. Every container logs to the host's journal, which keeps lines from before a
+  deploy: `journalctl CONTAINER_NAME=<container>`. Ingestion, media and RAG put the file id
+  and the trace id on every line: search for either to follow one file.
+- **Traces:** Grafana, Explore, Tempo. `{span.fileId="<id>"}` finds an upload's trace, from
+  the webhook to the last chunk's embedding. Tempo keeps 7 days.
 - **Database:** Adminer at `127.0.0.1:8085`.
 
 ## Fix known problems

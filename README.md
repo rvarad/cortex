@@ -146,10 +146,13 @@ flowchart LR
 
 ### Production
 
-- 14 containers on one Oracle Cloud ARM VM (4 OCPU), each with a memory limit: 10.4 GB of a
+- 15 containers on one Oracle Cloud ARM VM (4 OCPU), each with a memory limit: 10.9 GB of a
   12 GB budget.
 - Prometheus, Grafana, cAdvisor and node-exporter, with datasources, a dashboard and 5 alert
   rules provisioned from the repo. Alerts and UptimeRobot checks arrive by email.
+- Tempo holds a trace for every upload and chat question, across all four services, found
+  by the file's id. Logs carry the trace id and go to the host's journal, so they outlive a
+  deploy.
 - One service owns all 14 Flyway migrations. Every service that uses the database validates
   the schema at startup.
 - How it is deployed, watched and fixed: [docs/operations.md](docs/operations.md).
@@ -170,7 +173,7 @@ flowchart LR
 | Backend | Java 21, Spring Boot 3.5, Spring Cloud Gateway, Spring AI 1.1, Spring Kafka, Spring gRPC, Spring Session |
 | Data | PostgreSQL 15 + pgvector, Redis 8, Google Cloud Storage, Kafka (Aiven, mTLS) |
 | AI | Gemini 2.5 Flash (Vertex AI), `gemini-embedding-001`, Whisper large-v3 (Groq) |
-| Infra | Docker Compose, Oracle Cloud ARM, nginx (SWAG), Cloudflare, Prometheus, Grafana, GitHub Actions |
+| Infra | Docker Compose, Oracle Cloud ARM, nginx (SWAG), Cloudflare, Prometheus, Grafana, Tempo, GitHub Actions |
 
 ## Read next
 
