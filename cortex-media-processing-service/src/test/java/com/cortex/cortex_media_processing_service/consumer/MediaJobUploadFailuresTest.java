@@ -80,8 +80,8 @@ import io.micrometer.observation.ObservationRegistry;
  * <p>The upload workers are work the job waits for, through cleanup: a chunk that can't be uploaded
  * must fail the job, not leave a hole in the file (ADR-0014). Cleanup tries a failed chunk once
  * more, so a chunk that fails once still completes. A failed send depends on its kind (ADR-0014,
- * 2026-10-30): a glass box event is a WARN and the job goes on; a completion trigger is one ERROR
- * of its own type.
+ * 2026-10-30): a glass box event is a WARN and the job goes on; a completion trigger is one WARN
+ * of its own type, since the sweep completes the file.
  *
  * <p>Runs the real job, ffprobe and ffmpeg included, on a 130 s video made by ffmpeg: three 60 s
  * chunk pairs. GCS, Kafka and the repositories are fakes. Skipped when ffmpeg or ffprobe is
@@ -335,20 +335,18 @@ class MediaJobUploadFailuresTest {
   }
 
   @Test
-  void aFailedChunkingCompleteSend_isOneError_ofTheTriggerType() throws Exception {
+  void aFailedChunkingCompleteSend_isOneWarn_ofTheTriggerType() throws Exception {
     // ---- Arrange: the chunks are saved; only the trigger that announces them can't be sent ----
     failOnlyTheSendOf(PipelineEventEnum.CHUNKING_COMPLETE);
 
     // ---- Act ----
     runTheJob();
 
-    // ---- Assert: one ERROR, from the job's boundary, that says a trigger was lost ----
-    List<ILoggingEvent> errors = linesAt(Level.ERROR);
-    assertThat(errors).as("ERROR lines from our code").hasSize(1);
-    ILoggingEvent error = errors.get(0);
-    assertThat(error.getLoggerName()).as("logged by a boundary").isEqualTo(BackgroundTask.class.getName());
-    assertThat(error.getFormattedMessage()).as("the media job's boundary").contains("media job");
-    assertThat(triggerLostWithCause(error.getThrowableProxy(), "broker unreachable"))
+    // ---- Assert: no ERROR; one WARN, from the job's boundary, that says a trigger was lost ----
+    assertThat(linesAt(Level.ERROR)).as("ERROR lines from our code").isEmpty();
+    ILoggingEvent warning = boundaryWarning();
+    assertThat(warning.getFormattedMessage()).as("the media job's boundary").contains("media job");
+    assertThat(triggerLostWithCause(warning.getThrowableProxy(), "broker unreachable"))
         .as("a CompletionTriggerLostException, with the send's exception under it").isTrue();
 
     // ---- and the file is not failed: its work is saved, and it stays CHUNKED ----
@@ -402,7 +400,7 @@ class MediaJobUploadFailuresTest {
   }
 
   @Test
-  void aFailedNormalisationCompleteSend_isOneError_ofTheTriggerType() throws Exception {
+  void aFailedNormalisationCompleteSend_isOneWarn_ofTheTriggerType() throws Exception {
     // ---- Arrange: moov at the end, so the job remuxes; only the trigger after it can't be sent ----
     useVideo(moovAtEnd);
     failOnlyTheSendOf(PipelineEventEnum.NORMALISATION_COMPLETE);
@@ -410,13 +408,11 @@ class MediaJobUploadFailuresTest {
     // ---- Act ----
     runTheJob();
 
-    // ---- Assert: one ERROR, from the normalisation thread's boundary, that says a trigger was lost ----
-    List<ILoggingEvent> errors = linesAt(Level.ERROR);
-    assertThat(errors).as("ERROR lines from our code").hasSize(1);
-    ILoggingEvent error = errors.get(0);
-    assertThat(error.getLoggerName()).as("logged by a boundary").isEqualTo(BackgroundTask.class.getName());
-    assertThat(error.getFormattedMessage()).as("the normalisation thread's boundary").contains("normalisation");
-    assertThat(triggerLostWithCause(error.getThrowableProxy(), "broker unreachable"))
+    // ---- Assert: no ERROR; one WARN, from the normalisation thread's boundary, that says a trigger was lost ----
+    assertThat(linesAt(Level.ERROR)).as("ERROR lines from our code").isEmpty();
+    ILoggingEvent warning = boundaryWarning();
+    assertThat(warning.getFormattedMessage()).as("the normalisation thread's boundary").contains("normalisation");
+    assertThat(triggerLostWithCause(warning.getThrowableProxy(), "broker unreachable"))
         .as("a CompletionTriggerLostException, with the send's exception under it").isTrue();
 
     // ---- and chunking, on its own thread, still finished ----
@@ -473,6 +469,15 @@ class MediaJobUploadFailuresTest {
 
   private List<ILoggingEvent> linesAt(Level level) {
     return captured.stream().filter(logged -> logged.getLevel() == level).toList();
+  }
+
+  /** The one WARN a boundary logged: other code may WARN too, so only BackgroundTask's lines count. */
+  private ILoggingEvent boundaryWarning() {
+    List<ILoggingEvent> warnings = linesAt(Level.WARN).stream()
+        .filter(logged -> logged.getLoggerName().equals(BackgroundTask.class.getName()))
+        .toList();
+    assertThat(warnings).as("WARN lines from a boundary").hasSize(1);
+    return warnings.get(0);
   }
 
   private static MediaChunk withId(MediaChunk chunk) {

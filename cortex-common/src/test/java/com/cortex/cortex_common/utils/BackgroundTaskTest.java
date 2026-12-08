@@ -16,6 +16,9 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
+import com.cortex.cortex_common.kafka.CompletionTriggerLostException;
+import com.cortex.cortex_common.model.PipelineEventEnum;
+
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -175,6 +178,23 @@ class BackgroundTaskTest {
     List<ILoggingEvent> errors = errorEvents();
     assertThat(errors).hasSize(1);
     assertThat(errors.get(0).getThrowableProxy().getClassName()).isEqualTo(IOException.class.getName());
+  }
+
+  @Test
+  void lostCompletionTrigger_isOneWarn_notAnError() {
+    // ADR-0015: the work is saved and the sweep completes the file, so this is no failure.
+    Runnable wrapped = BackgroundTask.of("media job", () -> {
+      throw new CompletionTriggerLostException(PipelineEventEnum.CHUNKING_COMPLETE,
+          new IllegalStateException("broker unreachable"));
+    });
+
+    wrapped.run();
+
+    assertThat(errorEvents()).isEmpty();
+    List<ILoggingEvent> warnings = captured.list.stream().filter(event -> event.getLevel() == Level.WARN).toList();
+    assertThat(warnings).hasSize(1);
+    assertThat(warnings.get(0).getThrowableProxy().getClassName())
+        .isEqualTo(CompletionTriggerLostException.class.getName());
   }
 
   @Test

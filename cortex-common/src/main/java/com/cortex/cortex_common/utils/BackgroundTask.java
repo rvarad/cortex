@@ -4,6 +4,8 @@ import java.util.Map;
 
 import org.slf4j.MDC;
 
+import com.cortex.cortex_common.kafka.CompletionTriggerLostException;
+
 import io.micrometer.context.ContextSnapshot;
 import io.micrometer.context.ContextSnapshotFactory;
 import io.micrometer.observation.contextpropagation.ObservationThreadLocalAccessor;
@@ -17,8 +19,8 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <p>Two jobs, together so no thread can have one without the other: carry the caller's MDC
  * ({@code fileId} and friends) and trace (the current observation) onto the new thread, and make
- * sure a failure ends in one ERROR line with those ids instead of a stack trace on stderr that
- * nothing reads.
+ * sure a failure ends in one ERROR line with those ids (a WARN for a lost completion trigger)
+ * instead of a stack trace on stderr that nothing reads.
  */
 @Slf4j
 public final class BackgroundTask {
@@ -69,7 +71,12 @@ public final class BackgroundTask {
           // still see that it was asked to stop.
           Thread.currentThread().interrupt();
         }
-        log.error("[{}] failed", name, e);
+        if (CompletionTriggerLostException.isIn(e)) {
+          // WARN: the work is saved, and the sweep completes the file (ADR-0015).
+          log.warn("[{}] lost a completion trigger: the sweep completes the file", name, e);
+        } else {
+          log.error("[{}] failed", name, e);
+        }
       } catch (Error e) {
         // Logged for the ids, then rethrown. An Error (out of memory, stack overflow) means the
         // JVM itself is in trouble; swallowing it would hide that from the thread's own handler.

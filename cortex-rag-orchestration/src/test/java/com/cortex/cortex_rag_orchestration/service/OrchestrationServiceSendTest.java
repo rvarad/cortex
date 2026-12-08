@@ -81,7 +81,7 @@ class OrchestrationServiceSendTest {
     Throwable thrown = catchThrowable(() -> orchestrationService.processMediaChunk(chunk));
 
     // A lost trigger, with the send's own exception under it. The Kafka report logs this chain
-    // once at ERROR, as MediaChunkListenerBoundaryTest shows for any exception the listener throws.
+    // once at WARN (KafkaFailuresTest), not ERROR: the sweep completes the file.
     Throwable trigger = Stream.iterate(thrown, Objects::nonNull, Throwable::getCause)
         .filter(CompletionTriggerLostException.class::isInstance)
         .findFirst()

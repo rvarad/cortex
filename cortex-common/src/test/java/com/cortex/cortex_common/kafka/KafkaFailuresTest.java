@@ -15,6 +15,8 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.kafka.listener.ConsumerRecordRecoverer;
 
+import com.cortex.cortex_common.model.PipelineEventEnum;
+
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -73,6 +75,25 @@ class KafkaFailuresTest {
     assertThat(error.getFormattedMessage()).contains("topic=media-chunk-uploaded", "partition=2", "offset=41");
     assertThat(error.getThrowableProxy().getMessage()).isEqualTo("Gemini unavailable");
     assertThat(error.getMDCPropertyMap()).containsEntry("fileId", fileId.toString());
+  }
+
+  @Test
+  void lostCompletionTrigger_underSpringsWrapper_isOneWarn_withItsFileId() {
+    UUID fileId = UUID.randomUUID();
+    ConsumerRecord<String, Object> record = new ConsumerRecord<>("media-chunk-uploaded", 0, 5L, null,
+        new Event(fileId));
+    // Spring Kafka hands the recoverer a ListenerExecutionFailedException; any wrapper stands in for it.
+    RuntimeException wrapped = new RuntimeException("listener failed",
+        new CompletionTriggerLostException(PipelineEventEnum.EMBEDDING_COMPLETE,
+            new IllegalStateException("broker unreachable")));
+
+    KafkaFailures.reportAndSkip(FILE_ID_OF_EVENT).accept(record, wrapped);
+
+    assertThat(errorEvents()).isEmpty();
+    List<ILoggingEvent> warnings = captured.list.stream().filter(event -> event.getLevel() == Level.WARN).toList();
+    assertThat(warnings).hasSize(1);
+    assertThat(warnings.get(0).getFormattedMessage()).contains("topic=media-chunk-uploaded", "offset=5");
+    assertThat(warnings.get(0).getMDCPropertyMap()).containsEntry("fileId", fileId.toString());
   }
 
   @Test
