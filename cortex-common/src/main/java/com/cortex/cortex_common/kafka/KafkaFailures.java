@@ -24,8 +24,8 @@ public final class KafkaFailures {
   }
 
   /**
-   * Logs a failed record once at ERROR, with its fileId in MDC so the log pattern prints it, and
-   * returns. Nothing else is done to the record, so the error handler moves on to the next one.
+   * Logs a failed record once at ERROR (a WARN for a lost completion trigger), with its fileId in
+   * MDC so the log pattern prints it, and returns. Nothing else is done to the record, so the error handler moves on to the next one.
    *
    * @param fileIdOf finds the fileId in a record's value — each service knows its own DTO. Gets
    *     {@code null} for a record that could not be read, and may return {@code null}.
@@ -40,8 +40,14 @@ public final class KafkaFailures {
       }
 
       try {
-        log.error("Kafka record failed and was skipped: topic={} partition={} offset={}",
-            record.topic(), record.partition(), record.offset(), exception);
+        if (CompletionTriggerLostException.isIn(exception)) {
+          // WARN: the work is saved, and the sweep completes the file (ADR-0015).
+          log.warn("Kafka record lost a completion trigger and was skipped: topic={} partition={} offset={}",
+              record.topic(), record.partition(), record.offset(), exception);
+        } else {
+          log.error("Kafka record failed and was skipped: topic={} partition={} offset={}",
+              record.topic(), record.partition(), record.offset(), exception);
+        }
       } finally {
         if (previous == null) {
           MDC.clear();
