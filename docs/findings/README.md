@@ -291,3 +291,34 @@ cortex-file-ingested-push` now shows `expirationPolicy: {}`, which means never (
 
 **The general lesson.** In a project with little traffic, create every Pub/Sub subscription
 with `--expiration-period=never`.
+
+## 2026-12-18 — After an Aiven restart, the Kafka clients keep calling the brokers' old IPs until the service restarts
+
+**Area:** kafka
+**Cost:** Each Aiven restart left ingestion, media and rag cut off from Kafka until they were
+restarted by hand.
+
+**What was seen.** After the Aiven Kafka service restarted, every consumer logged, without end:
+`Node 23 disconnected.` then `Connection to node 23 (/138.197.93.95:13855) could not be
+established. Node may not be available.` A restart of the services fixed it each time.
+
+**What was actually happening.** A Kafka client reads `bootstrap.servers` only at startup. It
+asks that address for the cluster's broker list: each broker's id and the address the broker
+advertises, here a plain IP (the log shows `/138.197.93.95`, with no hostname). Every producer
+and consumer keeps that list in memory, not on disk, and from then on talks only to the brokers
+on it. It refreshes the list every few minutes, but only by asking a broker already on it; it
+never goes back to the bootstrap hostname, so DNS is never asked again. The restart moved the
+brokers to new IPs. Every broker the client knew was gone, so it had nobody to ask for a new
+list, and it retried the old addresses forever. A service restart drops the list with the rest
+of the process memory, and the next startup reads `bootstrap.servers` again, which now resolves
+to the new IPs: that is why a restart fixed it. kafka-clients 3.9 (Boot 3.5) has a setting for this case, `metadata.recovery.strategy`:
+`none`, the default, keeps retrying; `rebootstrap` goes back to `bootstrap.servers` when all
+known brokers are unreachable. Kafka 4.0 makes `rebootstrap` the default.
+
+**How it was found.** On the box, `getent hosts <bootstrap host>` returned `104.131.3.19` and
+`157.230.219.186`; the log was still calling `138.197.93.95`. The setting and its doc were read
+from `CommonClientConfigs` in the kafka-clients 3.9.1 jar.
+
+**What changed.** `spring.kafka.properties.metadata.recovery.strategy=rebootstrap` in the
+`application-prod.properties` of ingestion, media and rag, with a comment on the line. Not yet
+checked on the box: restart the Aiven service and the services should reconnect by themselves.
