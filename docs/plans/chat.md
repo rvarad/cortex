@@ -25,7 +25,7 @@ chat.
 ## Not doing
 
 - **The other four Definition-of-Done points.** Both slices clear only the
-  happy-path subset: *feature* and *honest docs*, two of `ROADMAP.md`'s six. Graceful
+  happy-path subset: *feature* and *honest docs*, two of the six. Graceful
   failure, idempotency, observability and failure-path tests are the hardening pass
   that follows. A deliberate deviation (source §1), not an oversight. Every DoD in
   this file is that subset.
