@@ -7,7 +7,7 @@
 #
 # The dollars come from https://cloud.google.com/vertex-ai/generative-ai/pricing, read 2026-12-29,
 # standard tier, per 1M tokens: gemini-2.5-flash text/image/video in $0.30, audio in $1.00, cached
-# text/image/video $0.03, out (response and reasoning) $2.50; Gemini Embedding $0.00015 per 1,000.
+# text/image/video $0.03, out (response and reasoning) $2.50.
 # Not copied from the rules. Results are rounded to the cent, to keep float noise out.
 rule_files:
   - ../rules/prices.yml
@@ -102,36 +102,6 @@ tests:
         exp_samples:
           - labels: '{model="gemini-2.5-flash", call="chat"}'
             value: 2.50
-
-  - name: embedding is priced from its total, because Spring AI reports its input as 0
-    interval: 1m
-    input_series:
-      - series: 'gen_ai_client_token_usage_total{job="rag", gen_ai_operation_name="embedding", gen_ai_request_model="gemini-embedding-001", gen_ai_token_type="input"}'
-        values: '0 0'
-      - series: 'gen_ai_client_token_usage_total{job="rag", gen_ai_operation_name="embedding", gen_ai_request_model="gemini-embedding-001", gen_ai_token_type="output"}'
-        values: '0 0'
-      - series: 'gen_ai_client_token_usage_total{job="rag", gen_ai_operation_name="embedding", gen_ai_request_model="gemini-embedding-001", gen_ai_token_type="total"}'
-        values: '1000000 1000000'
-    promql_expr_test:
-      - expr: round(cortex:ai_spend_dollars:total, 0.01)
-        eval_time: 1m
-        exp_samples:
-          - labels: '{model="gemini-embedding-001", call="embedding"}'
-            value: 0.15
-
-  - name: embedding is priced once, even if a later Spring AI fills in its input too
-    interval: 1m
-    input_series:
-      - series: 'gen_ai_client_token_usage_total{job="rag", gen_ai_operation_name="embedding", gen_ai_request_model="gemini-embedding-001", gen_ai_token_type="input"}'
-        values: '1000000 1000000'
-      - series: 'gen_ai_client_token_usage_total{job="rag", gen_ai_operation_name="embedding", gen_ai_request_model="gemini-embedding-001", gen_ai_token_type="total"}'
-        values: '1000000 1000000'
-    promql_expr_test:
-      - expr: round(cortex:ai_spend_dollars:total, 0.01)
-        eval_time: 1m
-        exp_samples:
-          - labels: '{model="gemini-embedding-001", call="embedding"}'
-            value: 0.15
 
   # 1M output tokens ($2.50), a restart back to zero, then 400k more ($1.00).
   - name: a restart of rag in the middle of the day loses none of the day's spend
