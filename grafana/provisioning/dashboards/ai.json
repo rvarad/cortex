@@ -1,0 +1,528 @@
+{
+  "uid": "ai",
+  "title": "AI",
+  "tags": ["cortex"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {"from":"now-7d","to":"now"},
+  "panels": [
+    {"type":"row","title":"Money","collapsed":false,"gridPos":{"x":0,"y":0,"w":24,"h":1}},
+    {
+      "type": "stat",
+      "title": "Spend in the time range",
+      "description": "Tokens times list price (prometheus/rules/prices.yml). The real charge is in Google Cloud Billing. Embedding is left out: Vertex reports no tokens for it. Groq is on the free tier: $0.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 3,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "expr": "sum(increase(cortex:ai_spend_dollars:total[$__range]))"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Per completed file",
+      "description": "Everything but chat, over the files completed in the time range. What failed files spent is in it too.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 3,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "expr": "sum(increase(cortex:ai_spend_dollars:total{call!=\"chat\"}[$__range])) / (round(sum(increase(pipeline_files_total{outcome=\"completed\"}[$__range]))) > 0)"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Dollars per day",
+      "description": "Days are UTC: each starts at 05:30 IST.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "1d",
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 18,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "barAlignment": 1,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "decimals": 3
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{call}} ({{model}})",
+          "expr": "sum by (call, model) (increase(cortex:ai_spend_dollars:total[1d] offset -1d))"
+        }
+      ]
+    },
+    {"type":"row","title":"Calls","collapsed":false,"gridPos":{"x":0,"y":9,"w":24,"h":1}},
+    {
+      "type": "bargauge",
+      "title": "Calls in the time range",
+      "description": "Transcription counts each attempt. One question is one or more chat rounds.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 6
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "None"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "legendFormat": "vision",
+          "expr": "sum(round(increase(rag_vision_seconds_count[$__range]))) + (sum(min_over_time(rag_vision_seconds_count[$__range]) unless rag_vision_seconds_count offset $__range) or sum(increase(rag_vision_seconds_count[$__range])) * 0) > 0"
+        },
+        {
+          "refId": "B",
+          "instant": true,
+          "legendFormat": "transcription",
+          "expr": "sum(round(increase(rag_transcription_seconds_count[$__range]))) + (sum(min_over_time(rag_transcription_seconds_count[$__range]) unless rag_transcription_seconds_count offset $__range) or sum(increase(rag_transcription_seconds_count[$__range])) * 0) > 0"
+        },
+        {
+          "refId": "C",
+          "instant": true,
+          "legendFormat": "chat round",
+          "expr": "sum(round(increase(gen_ai_client_operation_seconds_count{gen_ai_operation_name=\"chat\"}[$__range]))) + (sum(min_over_time(gen_ai_client_operation_seconds_count{gen_ai_operation_name=\"chat\"}[$__range]) unless gen_ai_client_operation_seconds_count{gen_ai_operation_name=\"chat\"} offset $__range) or sum(increase(gen_ai_client_operation_seconds_count{gen_ai_operation_name=\"chat\"}[$__range])) * 0) > 0"
+        }
+      ]
+    },
+    {
+      "type": "bargauge",
+      "title": "Errors in the time range",
+      "description": "By exception.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 6
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "None"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "legendFormat": "vision: {{error}}",
+          "expr": "sum by (error) (round(increase(rag_vision_seconds_count{error!=\"none\"}[$__range]))) + (sum by (error) (min_over_time(rag_vision_seconds_count{error!=\"none\"}[$__range]) unless rag_vision_seconds_count{error!=\"none\"} offset $__range) or sum by (error) (increase(rag_vision_seconds_count{error!=\"none\"}[$__range])) * 0) > 0"
+        },
+        {
+          "refId": "B",
+          "instant": true,
+          "legendFormat": "transcription: {{error}}",
+          "expr": "sum by (error) (round(increase(rag_transcription_seconds_count{error!=\"none\"}[$__range]))) + (sum by (error) (min_over_time(rag_transcription_seconds_count{error!=\"none\"}[$__range]) unless rag_transcription_seconds_count{error!=\"none\"} offset $__range) or sum by (error) (increase(rag_transcription_seconds_count{error!=\"none\"}[$__range])) * 0) > 0"
+        },
+        {
+          "refId": "C",
+          "instant": true,
+          "legendFormat": "chat round: {{error}}",
+          "expr": "sum by (error) (round(increase(gen_ai_client_operation_seconds_count{gen_ai_operation_name=\"chat\",error!=\"none\"}[$__range]))) + (sum by (error) (min_over_time(gen_ai_client_operation_seconds_count{gen_ai_operation_name=\"chat\",error!=\"none\"}[$__range]) unless gen_ai_client_operation_seconds_count{gen_ai_operation_name=\"chat\",error!=\"none\"} offset $__range) or sum by (error) (increase(gen_ai_client_operation_seconds_count{gen_ai_operation_name=\"chat\",error!=\"none\"}[$__range])) * 0) > 0"
+        }
+      ]
+    },
+    {
+      "type": "bargauge",
+      "title": "Average time per call",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 8,
+        "h": 6
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "None"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "legendFormat": "vision",
+          "expr": "sum(increase(rag_vision_seconds_sum[$__range])) / (sum(increase(rag_vision_seconds_count[$__range])) > 0)"
+        },
+        {
+          "refId": "B",
+          "instant": true,
+          "legendFormat": "transcription",
+          "expr": "sum(increase(rag_transcription_seconds_sum[$__range])) / (sum(increase(rag_transcription_seconds_count[$__range])) > 0)"
+        },
+        {
+          "refId": "C",
+          "instant": true,
+          "legendFormat": "chat round",
+          "expr": "sum(increase(gen_ai_client_operation_seconds_sum{gen_ai_operation_name=\"chat\"}[$__range])) / (sum(increase(gen_ai_client_operation_seconds_count{gen_ai_operation_name=\"chat\"}[$__range])) > 0)"
+        }
+      ]
+    },
+    {
+      "type": "bargauge",
+      "title": "p95 time per call",
+      "description": "95% of the calls were faster. With fewer than about 100 calls in the time range, read the slowest call instead.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 16,
+        "w": 8,
+        "h": 6
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "None"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "legendFormat": "vision",
+          "expr": "histogram_quantile(0.95, sum by (le) (increase(rag_vision_seconds_bucket[$__range]))) > 0"
+        },
+        {
+          "refId": "B",
+          "instant": true,
+          "legendFormat": "transcription",
+          "expr": "histogram_quantile(0.95, sum by (le) (increase(rag_transcription_seconds_bucket[$__range]))) > 0"
+        },
+        {
+          "refId": "C",
+          "instant": true,
+          "legendFormat": "chat round",
+          "expr": "histogram_quantile(0.95, sum by (le) (increase(gen_ai_client_operation_seconds_bucket{gen_ai_operation_name=\"chat\"}[$__range]))) > 0"
+        }
+      ]
+    },
+    {
+      "type": "bargauge",
+      "title": "Slowest call in the time range",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 16,
+        "w": 8,
+        "h": 6
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "None"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "legendFormat": "vision",
+          "expr": "max(max_over_time(rag_vision_seconds_max[$__range])) > 0"
+        },
+        {
+          "refId": "B",
+          "instant": true,
+          "legendFormat": "transcription",
+          "expr": "max(max_over_time(rag_transcription_seconds_max[$__range])) > 0"
+        },
+        {
+          "refId": "C",
+          "instant": true,
+          "legendFormat": "chat round",
+          "expr": "max(max_over_time(gen_ai_client_operation_seconds_max{gen_ai_operation_name=\"chat\"}[$__range])) > 0"
+        }
+      ]
+    },
+    {"type":"row","title":"Usage","collapsed":false,"gridPos":{"x":0,"y":22,"w":24,"h":1}},
+    {
+      "type": "timeseries",
+      "title": "Vision tokens per day",
+      "description": "Output includes thinking. Days are UTC: each starts at 05:30 IST.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "1d",
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "barAlignment": 1,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{type}}",
+          "expr": "sum by (type) (increase(rag_gemini_tokens_total{call=\"vision\"}[1d] offset -1d))"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Chat tokens per day",
+      "description": "Output includes thinking. Cached input costs a tenth of input. Days are UTC: each starts at 05:30 IST.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "1d",
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "barAlignment": 1,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{type}}",
+          "expr": "sum by (type) (increase(rag_gemini_tokens_total{call=\"chat\"}[1d] offset -1d))"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Audio seconds per hour",
+      "description": "Groq limits audio seconds per hour and per day: console.groq.com/settings/limits.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "1h",
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "barAlignment": 1,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "decimals": 0
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "transcribed",
+          "expr": "sum(increase(rag_transcription_audio_seconds_total[1h] offset -1h))"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Audio seconds per day",
+      "description": "Groq limits audio seconds per hour and per day: console.groq.com/settings/limits. Days are UTC: each starts at 05:30 IST.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "1d",
+      "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "barAlignment": 1,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "decimals": 0
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "transcribed",
+          "expr": "sum(increase(rag_transcription_audio_seconds_total[1d] offset -1d))"
+        }
+      ]
+    }
+  ]
+}

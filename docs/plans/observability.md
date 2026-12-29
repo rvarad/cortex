@@ -601,7 +601,13 @@ sweep cleans it), and the 401's own exception type shows under rag's boundary.
 ADR-0014's "What would change our mind" question, which exception types occur and how
 often at each Kafka boundary, is now answered by a panel instead of a grep.
 
-#### 15. The AI dashboard — ⬜
+#### 15. The AI dashboard — 🚧
+
+Changed 2026-12-29. p95 needs buckets, so rag now records them for the model calls; it says
+little below about 100 calls, so the average and the slowest call stand next to it. Groq is
+read from our `rag.transcription` timer, not the HTTP metric: same calls, same times.
+Dollars per completed file leave chat out. Groq is on the free tier, so the billing check is
+Gemini only; its audio seconds are shown per hour and per day, because it limits both.
 
 Per model: calls, p95 latency, error rate, tokens or audio seconds, dollars per day.
 Groq's latency and errors come from the HTTP client metric. Plus dollars per completed
