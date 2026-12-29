@@ -8,14 +8,29 @@ the prod box: deploys, alerts and fixes.
 ## Commands
 
 ```bash
-mvn -B verify                          # what CI runs: build + tests, all modules
-mvn -pl <module> -am test-compile      # after touching one module
-mvn -pl <module> test                  # one module's tests
 docker compose up -d postgres redis kafka  # local infra only
 cd cortex-frontend && npm run dev | build | lint
 ```
 
-`mvn compile` does not compile test sources. Use `test-compile` or `verify`.
+### Maven
+
+**`mvn` is not on the dev machine's `PATH`, and the repo root has no wrapper.** Each module has
+one, and any of them builds the whole repo. Run it from the repo root, in PowerShell:
+
+```powershell
+.\cortex-ingestion\mvnw.cmd -B verify                          # what CI runs: build + tests, all modules
+.\cortex-ingestion\mvnw.cmd -B -pl <module> -am test-compile   # after touching one module
+.\cortex-ingestion\mvnw.cmd -B -pl <module> -am test           # one module's tests, and cortex-common's
+.\cortex-ingestion\mvnw.cmd -B -pl <module> -am test "-Dtest=<TestClass>" "-Dsurefire.failIfNoSpecifiedTests=false"
+.\cortex-ingestion\mvnw.cmd -B -pl <module> -am -DskipTests package   # the jar, in <module>/target
+```
+
+- In Git Bash: `sh ./cortex-ingestion/mvnw`, with the same arguments.
+- Where these docs say `mvn`, use the wrapper. CI has a real `mvn`.
+- Keep `-am` ("also make"). Without it, Maven takes `cortex-common` from `~/.m2`, an old copy
+  that lacks your change.
+- Keep the quotes around `-D` arguments that contain a dot: PowerShell splits them otherwise.
+- `compile` does not compile test sources. Use `test-compile` or `verify`.
 
 ## Things that will surprise you
 
