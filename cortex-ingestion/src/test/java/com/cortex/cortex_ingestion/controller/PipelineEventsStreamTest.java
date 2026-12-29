@@ -29,6 +29,7 @@ import com.cortex.cortex_ingestion.repository.PipelineEventRepository;
 import com.cortex.cortex_ingestion.service.FilesService;
 import com.cortex.cortex_ingestion.service.GcsStorageService;
 import com.cortex.cortex_ingestion.service.PipelineEventsService;
+import com.cortex.cortex_ingestion.service.PipelineFiles;
 import com.cortex.cortex_ingestion.service.SseEmitterRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -50,7 +51,7 @@ class PipelineEventsStreamTest {
 
   private final PipelineEventsService pipelineEventsService = new PipelineEventsService(
       mock(SseEmitterRegistry.class), pipelineEventRepository, fileMetadataRepository,
-      mock(MediaChunkRepository.class), new ObjectMapper());
+      mock(MediaChunkRepository.class), new ObjectMapper(), mock(PipelineFiles.class));
 
   private final MockMvc mockMvc = MockMvcBuilders
       .standaloneSetup(new FilesController(mock(GcsStorageService.class), mock(FilesService.class),

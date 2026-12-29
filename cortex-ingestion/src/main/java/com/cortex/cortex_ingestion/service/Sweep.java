@@ -30,6 +30,7 @@ public class Sweep {
   private final FileMetadataRepository fileMetadataRepository;
   private final GcsStorageService gcsStorageService;
   private final FilesService filesService;
+  private final PipelineFiles pipelineFiles;
 
   /** UPLOADED files: covers the media queue wait (ADR-0016, Why). */
   private final Duration uploadedSilence;
@@ -42,6 +43,7 @@ public class Sweep {
 
   public Sweep(PipelineEventRepository pipelineEventRepository, PipelineEventsService pipelineEventsService,
       FileMetadataRepository fileMetadataRepository, GcsStorageService gcsStorageService, FilesService filesService,
+      PipelineFiles pipelineFiles,
       @Value("${cortex.sweep.uploaded-silence}") Duration uploadedSilence,
       @Value("${cortex.sweep.processing-silence}") Duration processingSilence,
       @Value("${cortex.sweep.abandoned-upload-age}") Duration abandonedUploadAge) {
@@ -50,6 +52,7 @@ public class Sweep {
     this.fileMetadataRepository = fileMetadataRepository;
     this.gcsStorageService = gcsStorageService;
     this.filesService = filesService;
+    this.pipelineFiles = pipelineFiles;
     this.uploadedSilence = uploadedSilence;
     this.processingSilence = processingSilence;
     this.abandonedUploadAge = abandonedUploadAge;
@@ -113,6 +116,7 @@ public class Sweep {
     }
     gcsStorageService.deleteObject(file.getObjectName(), fileId); // the original, chunks/ and playback/
     if (filesService.markCleaned(fileId)) { // through the proxy: its own transaction
+      pipelineFiles.failed();
       log.info("Failed file cleaned");
     }
   }

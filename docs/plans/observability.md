@@ -574,7 +574,9 @@ matching its tags exactly; otherwise use a name of our own.
 thinking included, and audio seconds for transcription. For that file, those totals
 equal the sums on its trace's model-call spans.
 
-#### 14. The pipeline dashboard — ⬜
+#### 14. The pipeline dashboard — 🚧
+
+Two commits (decided 2026-12-29): 14a, the counters; 14b, the dashboard.
 
 Two counters in ingestion, both created at zero when the service starts: Prometheus's
 `increase()` doesn't see the first count of a counter born at 1, and every deploy

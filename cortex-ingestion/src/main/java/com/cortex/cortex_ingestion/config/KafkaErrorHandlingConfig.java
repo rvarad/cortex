@@ -10,6 +10,8 @@ import org.springframework.util.backoff.FixedBackOff;
 import com.cortex.cortex_common.dto.PipelineEventDTO;
 import com.cortex.cortex_common.kafka.KafkaFailures;
 
+import io.micrometer.core.instrument.MeterRegistry;
+
 /**
  * The Kafka boundary for this service (ADR-0014): the one place a failed record is handled.
  *
@@ -22,11 +24,12 @@ import com.cortex.cortex_common.kafka.KafkaFailures;
 public class KafkaErrorHandlingConfig {
 
   @Bean
-  public CommonErrorHandler kafkaErrorHandler() {
+  public CommonErrorHandler kafkaErrorHandler(MeterRegistry meterRegistry) {
     // Zero retries, on purpose (ADR-0014): retries come back once the logs show which failures pass
     // on their own.
     return new DefaultErrorHandler(
-        KafkaFailures.reportAndSkip(value -> value instanceof PipelineEventDTO event ? event.getFileId() : null),
+        KafkaFailures.reportAndSkip(meterRegistry,
+            value -> value instanceof PipelineEventDTO event ? event.getFileId() : null),
         new FixedBackOff(0L, 0L));
   }
 

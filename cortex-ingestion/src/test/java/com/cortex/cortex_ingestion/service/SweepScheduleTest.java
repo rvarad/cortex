@@ -44,7 +44,7 @@ class SweepScheduleTest {
     Sweep sweep(PipelineEventRepository pipelineEventRepository) {
       return new Sweep(pipelineEventRepository, mock(PipelineEventsService.class),
           mock(FileMetadataRepository.class), mock(GcsStorageService.class), mock(FilesService.class),
-          Duration.ofHours(2), Duration.ofSeconds(2), Duration.ofHours(2));
+          mock(PipelineFiles.class), Duration.ofHours(2), Duration.ofSeconds(2), Duration.ofHours(2));
     }
   }
 

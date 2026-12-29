@@ -43,6 +43,11 @@
 			<groupId>io.micrometer</groupId>
 			<artifactId>context-propagation</artifactId>
 		</dependency>
+		<!-- KafkaFailures counts into the registry a service hands it. Spring Kafka marks this optional. -->
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-core</artifactId>
+		</dependency>
 
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
