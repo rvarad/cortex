@@ -28,9 +28,11 @@ public class VisionService {
 
   private final ObservationRegistry observationRegistry;
 
+  private final GeminiTokens geminiTokens;
+
   private final RateLimiter inferenceRateLimiter = RateLimiter.create(1);
 
-  private static final String MODEL_NAME = "gemini-2.5-flash";
+  static final String MODEL_NAME = "gemini-2.5-flash";
 
   private static final String VIDEO_ANALYSIS_PROMPT = """
       You are an expert video archivist building a searchable retrieval system.
@@ -69,10 +71,16 @@ public class VisionService {
 
     // Observed by hand: the genai client has no instrumentation, unlike transcription (Boot's
     // RestClient.Builder) and embedding (Spring AI). After the rate limiter, so the span is the call.
-    GenerateContentResponse response = Observation.createNotStarted("rag.vision", observationRegistry)
-        .lowCardinalityKeyValue("model", MODEL_NAME)
-        .observe(() -> genAiClient.models.generateContent(MODEL_NAME,
-            Content.fromParts(Part.fromUri(gcsUri, "video/mp4"), Part.fromText(VIDEO_ANALYSIS_PROMPT)), null));
+    Observation observation = Observation.createNotStarted("rag.vision", observationRegistry)
+        .lowCardinalityKeyValue("model", MODEL_NAME);
+
+    GenerateContentResponse response = observation.observe(() -> {
+      GenerateContentResponse reply = genAiClient.models.generateContent(MODEL_NAME,
+          Content.fromParts(Part.fromUri(gcsUri, "video/mp4"), Part.fromText(VIDEO_ANALYSIS_PROMPT)), null);
+      geminiTokens.countVision(reply.usageMetadata()).forEach(
+          (type, amount) -> observation.highCardinalityKeyValue("tokens." + type, String.valueOf(amount)));
+      return reply;
+    });
 
     return response.text();
   }

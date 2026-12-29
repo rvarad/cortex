@@ -60,7 +60,7 @@ class AgentServiceStreamTest {
 
   private final AgentService agentService = new AgentService(chatModel, mock(ToolCallingManager.class),
       new LibraryTools(mock(SearchService.class), mock(SourceFormatter.class), mock(ConversationHistory.class)),
-      attachmentLoader, new ObjectMapper());
+      attachmentLoader, new ObjectMapper(), mock(GeminiTokens.class));
 
   private final AtomicBoolean cancelled = new AtomicBoolean();
 

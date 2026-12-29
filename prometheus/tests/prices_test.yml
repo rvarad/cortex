@@ -1,0 +1,159 @@
+# Tests for rules/prices.yml. Not in rules/: Prometheus loads every file there as rules, and would
+# refuse to start on this one. CI doesn't run it. From the repo root, in PowerShell or bash:
+#
+#   docker run --rm -v "${PWD}/prometheus:/etc/prometheus:ro" --entrypoint promtool prom/prometheus:v3.16.0 test rules /etc/prometheus/tests/prices_test.yml
+#
+# (Git Bash rewrites the paths: put MSYS_NO_PATHCONV=1 in front.)
+#
+# The dollars come from https://cloud.google.com/vertex-ai/generative-ai/pricing, read 2026-12-29,
+# standard tier, per 1M tokens: gemini-2.5-flash text/image/video in $0.30, audio in $1.00, cached
+# text/image/video $0.03, out (response and reasoning) $2.50; Gemini Embedding $0.00015 per 1,000.
+# Not copied from the rules. Results are rounded to the cent, to keep float noise out.
+rule_files:
+  - ../rules/prices.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: a million input tokens cost $0.30
+    interval: 1m
+    input_series:
+      - series: 'rag_gemini_tokens_total{job="rag", model="gemini-2.5-flash", call="vision", type="input"}'
+        values: '1000000 1000000'
+    promql_expr_test:
+      - expr: round(cortex:ai_spend_dollars:total, 0.01)
+        eval_time: 1m
+        exp_samples:
+          - labels: '{model="gemini-2.5-flash", call="vision"}'
+            value: 0.30
+
+  - name: a million audio input tokens cost $1.00, more than video or text
+    interval: 1m
+    input_series:
+      - series: 'rag_gemini_tokens_total{job="rag", model="gemini-2.5-flash", call="vision", type="input_audio"}'
+        values: '1000000 1000000'
+    promql_expr_test:
+      - expr: round(cortex:ai_spend_dollars:total, 0.01)
+        eval_time: 1m
+        exp_samples:
+          - labels: '{model="gemini-2.5-flash", call="vision"}'
+            value: 1.00
+
+  - name: a million cached tokens cost $0.03, a tenth of normal input
+    interval: 1m
+    input_series:
+      - series: 'rag_gemini_tokens_total{job="rag", model="gemini-2.5-flash", call="chat", type="cached"}'
+        values: '1000000 1000000'
+    promql_expr_test:
+      - expr: round(cortex:ai_spend_dollars:total, 0.01)
+        eval_time: 1m
+        exp_samples:
+          - labels: '{model="gemini-2.5-flash", call="chat"}'
+            value: 0.03
+
+  - name: a million output tokens cost $2.50
+    interval: 1m
+    input_series:
+      - series: 'rag_gemini_tokens_total{job="rag", model="gemini-2.5-flash", call="chat", type="output"}'
+        values: '1000000 1000000'
+    promql_expr_test:
+      - expr: round(cortex:ai_spend_dollars:total, 0.01)
+        eval_time: 1m
+        exp_samples:
+          - labels: '{model="gemini-2.5-flash", call="chat"}'
+            value: 2.50
+
+  - name: one call's four kinds add up, and vision and chat stay apart
+    interval: 1m
+    input_series:
+      - series: 'rag_gemini_tokens_total{job="rag", model="gemini-2.5-flash", call="vision", type="input"}'
+        values: '1000000 1000000'
+      - series: 'rag_gemini_tokens_total{job="rag", model="gemini-2.5-flash", call="vision", type="input_audio"}'
+        values: '1000000 1000000'
+      - series: 'rag_gemini_tokens_total{job="rag", model="gemini-2.5-flash", call="vision", type="cached"}'
+        values: '1000000 1000000'
+      - series: 'rag_gemini_tokens_total{job="rag", model="gemini-2.5-flash", call="vision", type="output"}'
+        values: '1000000 1000000'
+      - series: 'rag_gemini_tokens_total{job="rag", model="gemini-2.5-flash", call="chat", type="output"}'
+        values: '1000000 1000000'
+    promql_expr_test:
+      - expr: round(cortex:ai_spend_dollars:total, 0.01)
+        eval_time: 1m
+        exp_samples:
+          - labels: '{model="gemini-2.5-flash", call="vision"}'
+            value: 3.83
+          - labels: '{model="gemini-2.5-flash", call="chat"}'
+            value: 2.50
+
+  - name: Spring AI's own chat numbers are not priced, or chat would be paid for twice
+    interval: 1m
+    input_series:
+      - series: 'rag_gemini_tokens_total{job="rag", model="gemini-2.5-flash", call="chat", type="output"}'
+        values: '1000000 1000000'
+      - series: 'gen_ai_client_token_usage_total{job="rag", gen_ai_operation_name="chat", gen_ai_request_model="gemini-2.5-flash", gen_ai_token_type="input"}'
+        values: '1000000 1000000'
+      - series: 'gen_ai_client_token_usage_total{job="rag", gen_ai_operation_name="chat", gen_ai_request_model="gemini-2.5-flash", gen_ai_token_type="output"}'
+        values: '1000000 1000000'
+      - series: 'gen_ai_client_token_usage_total{job="rag", gen_ai_operation_name="chat", gen_ai_request_model="gemini-2.5-flash", gen_ai_token_type="total"}'
+        values: '2000000 2000000'
+    promql_expr_test:
+      - expr: round(cortex:ai_spend_dollars:total, 0.01)
+        eval_time: 1m
+        exp_samples:
+          - labels: '{model="gemini-2.5-flash", call="chat"}'
+            value: 2.50
+
+  - name: embedding is priced from its total, because Spring AI reports its input as 0
+    interval: 1m
+    input_series:
+      - series: 'gen_ai_client_token_usage_total{job="rag", gen_ai_operation_name="embedding", gen_ai_request_model="gemini-embedding-001", gen_ai_token_type="input"}'
+        values: '0 0'
+      - series: 'gen_ai_client_token_usage_total{job="rag", gen_ai_operation_name="embedding", gen_ai_request_model="gemini-embedding-001", gen_ai_token_type="output"}'
+        values: '0 0'
+      - series: 'gen_ai_client_token_usage_total{job="rag", gen_ai_operation_name="embedding", gen_ai_request_model="gemini-embedding-001", gen_ai_token_type="total"}'
+        values: '1000000 1000000'
+    promql_expr_test:
+      - expr: round(cortex:ai_spend_dollars:total, 0.01)
+        eval_time: 1m
+        exp_samples:
+          - labels: '{model="gemini-embedding-001", call="embedding"}'
+            value: 0.15
+
+  - name: embedding is priced once, even if a later Spring AI fills in its input too
+    interval: 1m
+    input_series:
+      - series: 'gen_ai_client_token_usage_total{job="rag", gen_ai_operation_name="embedding", gen_ai_request_model="gemini-embedding-001", gen_ai_token_type="input"}'
+        values: '1000000 1000000'
+      - series: 'gen_ai_client_token_usage_total{job="rag", gen_ai_operation_name="embedding", gen_ai_request_model="gemini-embedding-001", gen_ai_token_type="total"}'
+        values: '1000000 1000000'
+    promql_expr_test:
+      - expr: round(cortex:ai_spend_dollars:total, 0.01)
+        eval_time: 1m
+        exp_samples:
+          - labels: '{model="gemini-embedding-001", call="embedding"}'
+            value: 0.15
+
+  # 1M output tokens ($2.50), a restart back to zero, then 400k more ($1.00).
+  - name: a restart of rag in the middle of the day loses none of the day's spend
+    interval: 1m
+    input_series:
+      - series: 'rag_gemini_tokens_total{job="rag", model="gemini-2.5-flash", call="vision", type="output"}'
+        values: '0x10 1000000x700 0x10 400000x800'
+    promql_expr_test:
+      - expr: round(increase(cortex:ai_spend_dollars:total[1d]), 0.01)
+        eval_time: 1d
+        exp_samples:
+          - labels: '{model="gemini-2.5-flash", call="vision"}'
+            value: 3.50
+
+  - name: transcription shows as $0, not as missing
+    interval: 1m
+    input_series:
+      - series: 'rag_transcription_audio_seconds_total{job="rag", model="whisper-large-v3"}'
+        values: '3600 3600'
+    promql_expr_test:
+      - expr: cortex:ai_spend_dollars:total
+        eval_time: 1m
+        exp_samples:
+          - labels: 'cortex:ai_spend_dollars:total{model="whisper-large-v3", call="transcription"}'
+            value: 0

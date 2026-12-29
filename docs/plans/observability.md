@@ -1,16 +1,16 @@
 # Observability
 
-**Status:** Slice 1 done and merged to `master` (`11ef061`); Slice 2 done and merged to `master` (2026-12-07, merge "Merge observability-slice-2"); Slice 3 next. Drafted 2026-11-28 after a read of the code on
+**Status:** Slice 1 done and merged to `master` (`11ef061`); Slice 2 done and merged to `master` (2026-12-07, merge "Merge observability-slice-2"); Slice 3 in progress. Drafted 2026-11-28 after a read of the code on
 `master` (`f549e33`), then checked against the code and the library jars the same day
 and revised: the broker is watched too, logs move to the host's journal and get a GUI
 (Dozzle), the cost and failure counts were corrected, and a memory budget was added.
 2026-11-29: Dozzle moved from brick 2 to brick 1, so containers can be stopped and
 restarted from a GUI before anything else lands.
-The Decisions below are proposals until Varad confirms them. Next: bricks 7–12 in
-dev, then Slice 2's box check in one sitting, then Slice 2 merges. Decisions are made in a separate session from the building: a
+The Decisions below are proposals until Varad confirms them. Next: brick 13.
+Decisions are made in a separate session from the building: a
 brick that needs one this plan doesn't make stops there, and the question goes to Open
 questions.
-**Branch:** production-hardening (Slice 1); observability-slice-2 (Slices 2 and 3)
+**Branch:** production-hardening (Slice 1); observability-slice-2 (Slice 2); observability-slice-3 (Slice 3)
 **Started:** 2026-11-28
 
 ## Goal
@@ -203,7 +203,8 @@ those failures countable and traceable.
   day it lands. Slice 2 goes to the box once, after its last brick: every Slice 2 box
   check runs then, in one sitting (Slice 2's box check), and the slice merges on its own
   (decided 2026-11-30). Slice 3 merges
-  after its Done when. Meanwhile the box may run
+  to `development` first, where CI runs, and to `master` after its Done when (decided
+  2026-12-28). Meanwhile the box may run
   the branch for days (brick 15 compares a full day against billing); a fix needed on
   `master` in that time is merged into the branch.
 
@@ -538,7 +539,14 @@ alerts watch spend and failed files. The panels below are a sketch until Slices 
 have run for a few days: a panel is designed from the metric names Prometheus actually
 holds, not from this list.
 
-#### 13. Every model call reports what it consumed — ⬜
+#### 13. Every model call reports what it consumed — 🚧
+
+Changed 2026-12-28, after reading Spring AI's source. Chat is counted by our own counter
+(`rag.gemini.tokens`), not Spring AI's metric: that one drops cached input, which costs a
+tenth of normal input. Embedding still uses Spring AI's, whose count is only in `total`
+(`input` is always 0). Groq is on the free tier: its audio seconds are counted, its price
+is 0. `gemini-2.5-flash` passed its listed retirement date on Vertex (2026-10-20) and still
+answered as itself on 2026-12-28.
 
 Vision's token counts come from the response's usage metadata; transcription's audio
 seconds from `verbose_json`'s `duration` (or the chunk's own length). Gemini bills
