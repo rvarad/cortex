@@ -2,7 +2,7 @@
 name: Test a brick
 description: Write tests for a brick that has just been implemented, from the spec rather than the code. Run in a fresh session, never the one that wrote the implementation.
 disable-model-invocation: true
-allowed-tools: Read Grep Glob Edit Bash(mvn *)
+allowed-tools: Read Grep Glob Edit Bash(mvn *) Bash(sh ./cortex-ingestion/mvnw *)
 ---
 
 # Test a brick
