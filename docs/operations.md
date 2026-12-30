@@ -82,7 +82,8 @@ Beyond the files above, a new box or a new Google Cloud project needs:
 - **UptimeRobot** checks the site, `/actuator/health` and the Kafka broker's port, and sends
   an email when one fails.
 - **Grafana** runs on the box at `127.0.0.1:8087`. To open it, add port 8087 in VS Code's Ports
-  panel (Remote SSH). It has the "Box" dashboard, and these alerts, sent by email:
+  panel (Remote SSH). It has three dashboards: "Box", "Pipeline" (how files end, what fails)
+  and "AI" (what the model calls cost). It sends these alerts by email:
 
 | Alert | What it means | What to do |
 |---|---|---|
@@ -91,6 +92,8 @@ Beyond the files above, a new box or a new Google Cloud project needs:
 | Container memory above 90% of its limit | 10 minutes above 90% of its `mem_limit` | An OOM kill comes next: [Out of memory](#out-of-memory) |
 | Disk above 85% | The box's root disk is filling up | [Disk full](#disk-full) |
 | Service has no connection to the Kafka broker | No broker connection for 5 minutes; `/actuator/health` stays UP | [Kafka lost](#kafka-lost) |
+| AI spend above 1 dollar in 24 hours | The model calls cost more than usual, at list price | The "AI" dashboard shows which calls. Nothing stops them by itself |
+| A file failed | The sweep cleaned a failed file, about 50 minutes after it failed | The "Pipeline" dashboard shows the root cause: `Unauthorized` is a wrong key, `TooManyRequests` a model's rate limit |
 
 - **Logs:** Dozzle at `127.0.0.1:8086`, or `docker logs <container>`, for the current
   container. Every container logs to the host's journal, which keeps lines from before a

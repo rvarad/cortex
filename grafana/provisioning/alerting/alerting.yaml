@@ -142,3 +142,41 @@ groups:
               # Candidate metric: confirm in dev (stop the local Kafka, this must drop to 0), brick 5 DoD.
               expr: (max by (job) (kafka_consumer_connection_count) == bool 0) > 0
           - *above-zero
+
+      - uid: ai-spend
+        title: AI spend above 1 dollar in 24 hours
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: The model calls of the last 24 hours cost more than 1 dollar at list price. The AI dashboard shows which. Nothing stops them.
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              # About 100 minutes of video. Set for almost no traffic: raise it, here and in the texts, when the evals run.
+              expr: sum(increase(cortex:ai_spend_dollars:total[1d])) > 1
+          - *above-zero
+
+      - uid: file-failed
+        title: A file failed
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: The sweep cleaned a failed file, so it failed about 50 minutes ago. The Pipeline dashboard shows the root cause.
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              # Resolves by itself after an hour: it reports a failure, not a state.
+              expr: sum(increase(pipeline_files_total{outcome="failed"}[1h])) > 0
+          - *above-zero

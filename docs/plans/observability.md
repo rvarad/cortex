@@ -6,7 +6,8 @@ and revised: the broker is watched too, logs move to the host's journal and get 
 (Dozzle), the cost and failure counts were corrected, and a memory budget was added.
 2026-11-29: Dozzle moved from brick 2 to brick 1, so containers can be stopped and
 restarted from a GUI before anything else lands.
-The Decisions below are proposals until Varad confirms them. Next: brick 14.
+The Decisions below are proposals until Varad confirms them. Next: brick 14's
+tests, then Slice 3's box check.
 Decisions are made in a separate session from the building: a
 brick that needs one this plan doesn't make stops there, and the question goes to Open
 questions.
@@ -618,7 +619,10 @@ for the day before is within 20% of GCP billing (the Gemini lines) plus Groq's c
 Further off, and the prices or the counting get fixed before anything else trusts it.
 Then read the spend per file off the dashboard.
 
-#### 16. Spend and failure alerts — ⬜
+#### 16. Spend and failure alerts — 🚧
+
+The spend threshold is $1 (Varad, 2026-12-29): there is no normal day to set it from yet.
+Raise it when the evals run.
 
 Two more rules. The last 24 hours' AI spend above a threshold, set from brick 15's real
 numbers (say, three normal days): the bill alarm until a per-user quota exists, since
