@@ -48,6 +48,14 @@ one, and any of them builds the whole repo. Run it from the repo root, in PowerS
 - **ripgrep respects `.gitignore`, which excludes every `application-dev.properties`
   and `application-dev.yaml`.**
   A search that finds no occurrence of a config key proves nothing. Open the file.
+- **A new worktree has no dev config.** All of it is gitignored, so `git worktree add` leaves
+  it out. When you create a worktree, copy it from the main worktree:
+
+  ```bash
+  main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+  (cd "$main" && cp --parents cortex-*/src/main/resources/application-dev.* \
+    cortex-frontend/.env.development "<absolute path of the new worktree>")
+  ```
 
 ## How work happens here
 
