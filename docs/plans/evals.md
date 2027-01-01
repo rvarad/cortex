@@ -44,7 +44,7 @@ the same questions prove the fix.
 **When this slice is done:** every golden question has an answer, a grade and a cause, and
 the biggest group is known.
 
-#### 1. The eval library — ⬜
+#### 1. The eval library — 🚧
 
 A section in `docs/development.md`: create `cortex_eval`, start ingestion, media and RAG
 on it (`SPRING_DATASOURCE_URL`), sign in again so that the account exists there, and go
@@ -61,10 +61,10 @@ normal, 4 on one topic, 3 with code or slides that nobody reads aloud, 2 with se
 speakers, 2 not in English. The backend, malware, migrations and Lebowski recordings are
 among them, because the questions from real chats need them.
 
-It costs about $2 and takes about 2.5 hours, estimated from one upload (2026-12-29). That
-passes the $1 spend alert (observability brick 16) if Prometheus is running. Check Groq's
-hourly audio limit first and upload in batches: `TranscriptionService` fails a file after
-3 tries.
+It costs about $2 and takes about 2.5 hours, estimated from one upload (2026-12-29). The $1
+spend alert (observability brick 16) doesn't see it: it watches only the prod box, and dev
+has no Prometheus. Check Groq's hourly audio limit first and upload in batches:
+`TranscriptionService` fails a file after 3 tries.
 
 When every file is complete, the database is dumped to `../cortex_data/evals/`, outside
 git. That is the frozen library.

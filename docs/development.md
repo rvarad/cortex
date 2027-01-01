@@ -97,17 +97,54 @@ npm run dev
 ## Upload a file locally
 
 In prod, Google Pub/Sub calls the webhook when an upload lands. It can't reach your machine,
-so you make that call yourself after each upload. Take the object name from ingestion's log
-(`Generated objectName: uploads/media/…`) or from `file_metadata.object_name`:
+so you make that call yourself. This sends it for every file that still waits for it
+(`PENDING`). On Windows, run it in Git Bash:
 
 ```bash
-curl -X POST http://localhost:8080/api/v1/webhook/notify-upload \
-  -H "Content-Type: application/json" \
-  -d '{"message": {"attributes": {"objectId": "uploads/media/<uuid>.mp4", "eventType": "OBJECT_FINALIZE"}}}'
+docker exec postgres-db psql -U <user> -d postgres -Atc \
+  "select object_name from file_metadata where file_status = 'PENDING'" |
+  xargs -I{} curl -sS -X POST http://localhost:8080/api/v1/webhook/notify-upload \
+    -H "Content-Type: application/json" -w '%{http_code} {}\n' \
+    -d '{"message": {"attributes": {"objectId": "{}", "eventType": "OBJECT_FINALIZE"}}}'
 ```
 
-This is the body Pub/Sub sends (see `WebhookResponsesTest`). From here on, the pipeline runs
-as it does in prod.
+It prints one line per file. The body is the one Pub/Sub sends (see `WebhookResponsesTest`),
+and from here on the pipeline runs as it does in prod.
+
+- The webhook answers 200 even when it drops a file. If the upload hasn't finished, ingestion
+  logs `Object no longer in GCS` and the file stays `PENDING`: run the command again.
+- Run it within two hours of the upload. After that, the sweep deletes a file that is still
+  `PENDING`.
+
+## The eval library
+
+The evals ask the chat agent fixed questions about a fixed set of recordings
+([plan](plans/evals.md)). Those recordings live in a database of their own, `cortex_eval`, so
+work in dev can't change them. Create it once:
+
+```bash
+docker exec postgres-db createdb -U <user> cortex_eval
+```
+
+To switch to it:
+
+1. Wait until no file is processing. Both databases share the Kafka topics, and media and RAG
+   skip an event for a file their database doesn't have, so that file would get stuck.
+2. Stop ingestion, media and RAG. Start them again, ingestion first, each from a terminal
+   where this is set. It wins over the dev file:
+
+   ```bash
+   export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/cortex_eval
+   ```
+
+   In PowerShell: `$env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:5432/cortex_eval"`.
+   In an IDE, add it to the three run configurations. Ingestion's log names the database it
+   opens (`Database: jdbc:postgresql://…`), and its first start creates the tables.
+3. The first time, sign out and in again. Sign-in creates your user in this database, and a
+   chat needs it.
+4. Upload, then send the webhook as above, with `-d cortex_eval` in place of `-d postgres`.
+
+To go back to dev, do steps 1 and 2 without the variable.
 
 ## Look inside
 
