@@ -171,6 +171,7 @@
       },
       "fieldConfig": {
         "defaults": {
+          "displayName": "${__series.name}",
           "unit": "none",
           "min": 0,
           "decimals": 0,
@@ -231,7 +232,7 @@
         {
           "refId": "A",
           "legendFormat": "waiting",
-          "expr": "sum(kafka_consumer_fetch_manager_records_lag{topic=\"media-chunk-uploaded\"})"
+          "expr": "sum(max_over_time(kafka_consumer_fetch_manager_records_lag{topic=\"media-chunk-uploaded\"}[$__rate_interval]))"
         }
       ]
     },
@@ -259,7 +260,7 @@
         {
           "refId": "A",
           "legendFormat": "chunk",
-          "expr": "max(spring_kafka_listener_seconds_max{messaging_source_name=\"media-chunk-uploaded\"}) > 0"
+          "expr": "max(max_over_time(spring_kafka_listener_seconds_max{messaging_source_name=\"media-chunk-uploaded\"}[$__rate_interval])) > 0"
         }
       ]
     },
@@ -287,32 +288,32 @@
         {
           "refId": "A",
           "legendFormat": "whole job",
-          "expr": "max(media_job_seconds_max) > 0"
+          "expr": "max(max_over_time(media_job_seconds_max[$__rate_interval])) > 0"
         },
         {
           "refId": "B",
           "legendFormat": "probe",
-          "expr": "max(media_probe_seconds_max) > 0"
+          "expr": "max(max_over_time(media_probe_seconds_max[$__rate_interval])) > 0"
         },
         {
           "refId": "C",
           "legendFormat": "chunking",
-          "expr": "max(media_chunking_seconds_max) > 0"
+          "expr": "max(max_over_time(media_chunking_seconds_max[$__rate_interval])) > 0"
         },
         {
           "refId": "D",
           "legendFormat": "chunk upload",
-          "expr": "max(media_chunk_upload_seconds_max) > 0"
+          "expr": "max(max_over_time(media_chunk_upload_seconds_max[$__rate_interval])) > 0"
         },
         {
           "refId": "E",
           "legendFormat": "normalisation",
-          "expr": "max(media_normalisation_seconds_max) > 0"
+          "expr": "max(max_over_time(media_normalisation_seconds_max[$__rate_interval])) > 0"
         },
         {
           "refId": "F",
           "legendFormat": "cleanup",
-          "expr": "max(media_cleanup_seconds_max) > 0"
+          "expr": "max(max_over_time(media_cleanup_seconds_max[$__rate_interval])) > 0"
         }
       ]
     }

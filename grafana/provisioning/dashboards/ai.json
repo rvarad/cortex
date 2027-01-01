@@ -131,6 +131,7 @@
       },
       "fieldConfig": {
         "defaults": {
+          "displayName": "${__series.name}",
           "unit": "none",
           "min": 0,
           "decimals": 0,
@@ -182,6 +183,7 @@
       },
       "fieldConfig": {
         "defaults": {
+          "displayName": "${__series.name}",
           "unit": "none",
           "min": 0,
           "decimals": 0,
@@ -241,6 +243,7 @@
       },
       "fieldConfig": {
         "defaults": {
+          "displayName": "${__series.name}",
           "unit": "s",
           "min": 0,
           "decimals": 1,
@@ -292,6 +295,7 @@
       },
       "fieldConfig": {
         "defaults": {
+          "displayName": "${__series.name}",
           "unit": "s",
           "min": 0,
           "decimals": 1,
@@ -342,6 +346,7 @@
       },
       "fieldConfig": {
         "defaults": {
+          "displayName": "${__series.name}",
           "unit": "s",
           "min": 0,
           "decimals": 1,
