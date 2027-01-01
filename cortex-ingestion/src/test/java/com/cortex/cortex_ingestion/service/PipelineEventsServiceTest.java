@@ -68,7 +68,8 @@ class PipelineEventsServiceTest {
   private final PipelineEventRepository pipelineEventRepository = mock(PipelineEventRepository.class);
 
   private final PipelineEventsService service = new PipelineEventsService(sseEmitterRegistry,
-      pipelineEventRepository, fileMetadataRepository, mediaChunkRepository, objectMapper);
+      pipelineEventRepository, fileMetadataRepository, mediaChunkRepository, objectMapper,
+      mock(PipelineFiles.class));
 
   @BeforeEach
   void setUp() {

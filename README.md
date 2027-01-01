@@ -148,8 +148,10 @@ flowchart LR
 
 - 15 containers on one Oracle Cloud ARM VM (4 OCPU), each with a memory limit: 10.9 GB of a
   12 GB budget.
-- Prometheus, Grafana, cAdvisor and node-exporter, with datasources, a dashboard and 5 alert
-  rules provisioned from the repo. Alerts and UptimeRobot checks arrive by email.
+- Prometheus, Grafana, cAdvisor and node-exporter, with datasources, 3 dashboards and 7
+  alert rules provisioned from the repo. Alerts and UptimeRobot checks arrive by email.
+- Every model call reports its tokens or audio seconds, and Prometheus turns them into
+  dollars per model and per completed file.
 - Tempo holds a trace for every upload and chat question, across all four services, found
   by the file's id. Logs carry the trace id and go to the host's journal, so they outlive a
   deploy.

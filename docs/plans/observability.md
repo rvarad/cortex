@@ -1,16 +1,17 @@
 # Observability
 
-**Status:** Slice 1 done and merged to `master` (`11ef061`); Slice 2 done and merged to `master` (2026-12-07, merge "Merge observability-slice-2"); Slice 3 next. Drafted 2026-11-28 after a read of the code on
+**Status:** Slice 1 done and merged to `master` (`11ef061`); Slice 2 done and merged to `master` (2026-12-07, merge "Merge observability-slice-2"); Slice 3 merged to `master` (2027-01-01, merge "Merge observability-slice-3"), with brick 14's tests still to write. Drafted 2026-11-28 after a read of the code on
 `master` (`f549e33`), then checked against the code and the library jars the same day
 and revised: the broker is watched too, logs move to the host's journal and get a GUI
 (Dozzle), the cost and failure counts were corrected, and a memory budget was added.
 2026-11-29: Dozzle moved from brick 2 to brick 1, so containers can be stopped and
 restarted from a GUI before anything else lands.
-The Decisions below are proposals until Varad confirms them. Next: bricks 7–12 in
-dev, then Slice 2's box check in one sitting, then Slice 2 merges. Decisions are made in a separate session from the building: a
+The Decisions below are proposals until Varad confirms them. Next: brick 14's
+tests (14a, the counters).
+Decisions are made in a separate session from the building: a
 brick that needs one this plan doesn't make stops there, and the question goes to Open
 questions.
-**Branch:** production-hardening (Slice 1); observability-slice-2 (Slices 2 and 3)
+**Branch:** production-hardening (Slice 1); observability-slice-2 (Slice 2); observability-slice-3 (Slice 3)
 **Started:** 2026-11-28
 
 ## Goal
@@ -203,7 +204,8 @@ those failures countable and traceable.
   day it lands. Slice 2 goes to the box once, after its last brick: every Slice 2 box
   check runs then, in one sitting (Slice 2's box check), and the slice merges on its own
   (decided 2026-11-30). Slice 3 merges
-  after its Done when. Meanwhile the box may run
+  to `development` first, where CI runs, and to `master` after its Done when (decided
+  2026-12-28). Meanwhile the box may run
   the branch for days (brick 15 compares a full day against billing); a fix needed on
   `master` in that time is merged into the branch.
 
@@ -538,7 +540,19 @@ alerts watch spend and failed files. The panels below are a sketch until Slices 
 have run for a few days: a panel is designed from the metric names Prometheus actually
 holds, not from this list.
 
-#### 13. Every model call reports what it consumed — ⬜
+#### 13. Every model call reports what it consumed — ✅ (2027-01-01)
+
+Changed 2026-12-28, after reading Spring AI's source. Chat is counted by our own counter
+(`rag.gemini.tokens`), not Spring AI's metric: that one drops cached input, which costs a
+tenth of normal input. Embedding is left out: Vertex sends no token count for it (seen in a
+trace, 2026-12-29: `total_tokens` 0). Groq is on the free tier: its audio seconds are
+counted, its price is 0. `gemini-2.5-flash` passed its listed retirement date on Vertex
+(2026-10-20) and still answered as itself on 2026-12-28.
+
+Checked 2026-12-29 with an 11-minute video (11 chunks) and one question: the counters equal
+the sums on the traces. Vision used 172,815 input, 16,525 audio and 15,178 output tokens,
+about $0.11, or $0.01 a minute. The question took two rounds and $0.008; 8,848 of its 27,729
+input tokens were cached.
 
 Vision's token counts come from the response's usage metadata; transcription's audio
 seconds from `verbose_json`'s `duration` (or the chunk's own length). Gemini bills
@@ -561,7 +575,12 @@ matching its tags exactly; otherwise use a name of our own.
 thinking included, and audio seconds for transcription. For that file, those totals
 equal the sums on its trace's model-call spans.
 
-#### 14. The pipeline dashboard — ⬜
+#### 14. The pipeline dashboard — 🚧 (tests open)
+
+Box check 2027-01-01: a normal upload and a wrong-key upload landed in the right panels, with
+`Unauthorized` under rag's boundary. Still open: the three tests in the DoD.
+
+Two commits (decided 2026-12-29): 14a, the counters; 14b, the dashboard.
 
 Two counters in ingestion, both created at zero when the service starts: Prometheus's
 `increase()` doesn't see the first count of a counter born at 1, and every deploy
@@ -586,7 +605,15 @@ sweep cleans it), and the 401's own exception type shows under rag's boundary.
 ADR-0014's "What would change our mind" question, which exception types occur and how
 often at each Kafka boundary, is now answered by a panel instead of a grep.
 
-#### 15. The AI dashboard — ⬜
+#### 15. The AI dashboard — ✅ (2027-01-01)
+
+Billing check: Google charged 10.54 INR ($0.113) for 2026-12-29; the counters said $0.114.
+
+Changed 2026-12-29. p95 needs buckets, so rag now records them for the model calls; it says
+little below about 100 calls, so the average and the slowest call stand next to it. Groq is
+read from our `rag.transcription` timer, not the HTTP metric: same calls, same times.
+Dollars per completed file leave chat out. Groq is on the free tier, so the billing check is
+Gemini only; its audio seconds are shown per hour and per day, because it limits both.
 
 Per model: calls, p95 latency, error rate, tokens or audio seconds, dollars per day.
 Groq's latency and errors come from the HTTP client metric. Plus dollars per completed
@@ -597,7 +624,12 @@ for the day before is within 20% of GCP billing (the Gemini lines) plus Groq's c
 Further off, and the prices or the counting get fixed before anything else trusts it.
 Then read the spend per file off the dashboard.
 
-#### 16. Spend and failure alerts — ⬜
+#### 16. Spend and failure alerts — ✅ (2027-01-01)
+
+Both emails arrived from the box: the spend alert at a $0.01 threshold, and a failed file.
+
+The spend threshold is $1 (Varad, 2026-12-29): there is no normal day to set it from yet.
+Raise it when the evals run.
 
 Two more rules. The last 24 hours' AI spend above a threshold, set from brick 15's real
 numbers (say, three normal days): the bill alarm until a per-user quota exists, since

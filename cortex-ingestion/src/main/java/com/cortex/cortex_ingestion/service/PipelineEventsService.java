@@ -47,6 +47,8 @@ public class PipelineEventsService {
 
   private final ObjectMapper objectMapper;
 
+  private final PipelineFiles pipelineFiles;
+
   /** The events the page ends a run on (page.tsx, TERMINAL_EVENTS). */
   private static final Set<PipelineEventEnum> TERMINAL_EVENTS = Set.of(
       PipelineEventEnum.PIPELINE_COMPLETE, PipelineEventEnum.PIPELINE_FAILED, PipelineEventEnum.UPLOAD_REJECTED);
@@ -262,6 +264,7 @@ public class PipelineEventsService {
 
       TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
         public void afterCommit() {
+          pipelineFiles.completed();
           sseEmitterRegistry.broadcast(completedEventDTO);
           sseEmitterRegistry.completeEmitters(fileId);
         }

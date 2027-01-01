@@ -21,6 +21,8 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 /**
  * KafkaFailures.reportAndSkip is the report step of every service's Kafka boundary. These check it
@@ -35,6 +37,8 @@ class KafkaFailuresTest {
 
   private static final Function<Object, UUID> FILE_ID_OF_EVENT =
       value -> value instanceof Event event ? event.fileId() : null;
+
+  private final MeterRegistry meterRegistry = new SimpleMeterRegistry();
 
   private final Logger logger = (Logger) LoggerFactory.getLogger(KafkaFailures.class);
 
@@ -66,7 +70,7 @@ class KafkaFailuresTest {
         new Event(fileId));
     IllegalStateException failure = new IllegalStateException("Gemini unavailable");
 
-    KafkaFailures.reportAndSkip(FILE_ID_OF_EVENT).accept(record, failure);
+    KafkaFailures.reportAndSkip(meterRegistry, FILE_ID_OF_EVENT).accept(record, failure);
 
     List<ILoggingEvent> errors = errorEvents();
     assertThat(errors).hasSize(1);
@@ -87,7 +91,7 @@ class KafkaFailuresTest {
         new CompletionTriggerLostException(PipelineEventEnum.EMBEDDING_COMPLETE,
             new IllegalStateException("broker unreachable")));
 
-    KafkaFailures.reportAndSkip(FILE_ID_OF_EVENT).accept(record, wrapped);
+    KafkaFailures.reportAndSkip(meterRegistry, FILE_ID_OF_EVENT).accept(record, wrapped);
 
     assertThat(errorEvents()).isEmpty();
     List<ILoggingEvent> warnings = captured.list.stream().filter(event -> event.getLevel() == Level.WARN).toList();
@@ -101,7 +105,7 @@ class KafkaFailuresTest {
     // ErrorHandlingDeserializer hands over a null value when the bytes could not be read.
     ConsumerRecord<String, Object> record = new ConsumerRecord<>("cortex.pipeline.events", 0, 7L, null, null);
 
-    KafkaFailures.reportAndSkip(FILE_ID_OF_EVENT).accept(record, new IllegalStateException("not JSON"));
+    KafkaFailures.reportAndSkip(meterRegistry, FILE_ID_OF_EVENT).accept(record, new IllegalStateException("not JSON"));
 
     List<ILoggingEvent> errors = errorEvents();
     assertThat(errors).hasSize(1);
@@ -112,7 +116,7 @@ class KafkaFailuresTest {
   void fileIdLookupThatThrows_doesNotStopTheReport() {
     // A recoverer that throws makes Spring Kafka deliver the record again — forever. So a broken
     // lookup must cost the fileId, never the report.
-    ConsumerRecordRecoverer recoverer = KafkaFailures.reportAndSkip(value -> {
+    ConsumerRecordRecoverer recoverer = KafkaFailures.reportAndSkip(meterRegistry, value -> {
       throw new ClassCastException("not the DTO this service expected");
     });
     ConsumerRecord<String, Object> record = new ConsumerRecord<>("cortex.pipeline.events", 0, 7L, null,
@@ -133,7 +137,7 @@ class KafkaFailuresTest {
     ConsumerRecord<String, Object> record = new ConsumerRecord<>("media-chunk-uploaded", 0, 1L, null,
         new Event(UUID.randomUUID()));
 
-    KafkaFailures.reportAndSkip(FILE_ID_OF_EVENT).accept(record, new IllegalStateException("boom"));
+    KafkaFailures.reportAndSkip(meterRegistry, FILE_ID_OF_EVENT).accept(record, new IllegalStateException("boom"));
 
     assertThat(MDC.get("fileId")).isNull();
     assertThat(MDC.get("conversationId")).isEqualTo("already-here");

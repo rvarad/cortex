@@ -1,0 +1,29 @@
+# What the model calls cost, in dollars since rag last started. Read it with increase().
+# This is list price times tokens; the real charge is in Google Cloud Billing.
+#
+# Prices per 1M tokens, checked 2026-12-28:
+#   gemini-2.5-flash      https://cloud.google.com/vertex-ai/generative-ai/pricing
+#   gemini-embedding-001  left out: Vertex sends no token count for it (seen 2026-12-29); small next to vision
+#   whisper-large-v3      free tier, so 0. Paid: $0.111 per hour of audio, at least 10 s per request
+#
+# A model with no price here shows no spend at all: change the model and its price together.
+# Lowering a price makes the total drop, which increase() reads as a restart: that day's spend is too high.
+groups:
+  - name: ai-spend
+    rules:
+      - record: cortex:ai_spend_dollars:total
+        expr: |
+          sum by (model, call) (
+              rag_gemini_tokens_total{model="gemini-2.5-flash", type="input"} * 0.30 / 1e6
+            or
+              rag_gemini_tokens_total{model="gemini-2.5-flash", type="input_audio"} * 1.00 / 1e6
+            or
+              rag_gemini_tokens_total{model="gemini-2.5-flash", type="cached"} * 0.03 / 1e6
+            or
+              rag_gemini_tokens_total{model="gemini-2.5-flash", type="output"} * 2.50 / 1e6
+          )
+
+      - record: cortex:ai_spend_dollars:total
+        expr: sum by (model) (rag_transcription_audio_seconds_total{model="whisper-large-v3"}) * 0
+        labels:
+          call: transcription

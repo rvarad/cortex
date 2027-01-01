@@ -1,0 +1,321 @@
+{
+  "uid": "pipeline",
+  "title": "Pipeline",
+  "tags": ["cortex"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {"from":"now-7d","to":"now"},
+  "panels": [
+    {"type":"row","title":"Files","collapsed":false,"gridPos":{"x":0,"y":0,"w":24,"h":1}},
+    {
+      "type": "stat",
+      "title": "Completed in the time range",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "expr": "round(sum(increase(pipeline_files_total{outcome=\"completed\"}[$__range])))"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Failed in the time range",
+      "description": "Counted when the sweep cleans the file, about 50 minutes after it failed. The failures below show at once.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "expr": "round(sum(increase(pipeline_files_total{outcome=\"failed\"}[$__range])))"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Files per day",
+      "description": "Days are UTC: each starts at 05:30 IST.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "1d",
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 18,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "barAlignment": 1,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "completed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{outcome}}",
+          "expr": "round(sum by (outcome) (increase(pipeline_files_total[1d] offset -1d)))"
+        }
+      ]
+    },
+    {"type":"row","title":"Failures","collapsed":false,"gridPos":{"x":0,"y":9,"w":24,"h":1}},
+    {
+      "type": "bargauge",
+      "title": "Failures in the time range, by root cause",
+      "description": "Kafka records that failed, by topic, and media's jobs, which fail outside a Kafka boundary. One file can fail several times. CompletionTriggerLostException is not a failed file: the sweep completes it. The query adds a series' first value, which increase() leaves out.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 8
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__series.name}",
+          "unit": "none",
+          "min": 0,
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "None"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "legendFormat": "{{topic}}: {{exception}}",
+          "expr": "sum by (topic, exception) (round(increase(kafka_records_failed_total[$__range]))) + (sum by (topic, exception) (min_over_time(kafka_records_failed_total[$__range]) unless kafka_records_failed_total offset $__range) or sum by (topic, exception) (increase(kafka_records_failed_total[$__range])) * 0) > 0"
+        },
+        {
+          "refId": "B",
+          "instant": true,
+          "legendFormat": "media job: {{error}}",
+          "expr": "sum by (error) (round(increase(media_job_seconds_count{error!=\"none\"}[$__range]))) + (sum by (error) (min_over_time(media_job_seconds_count{error!=\"none\"}[$__range]) unless media_job_seconds_count{error!=\"none\"} offset $__range) or sum by (error) (increase(media_job_seconds_count{error!=\"none\"}[$__range])) * 0) > 0"
+        }
+      ]
+    },
+    {"type":"row","title":"Speed","collapsed":false,"gridPos":{"x":0,"y":18,"w":24,"h":1}},
+    {
+      "type": "timeseries",
+      "title": "Chunks waiting for rag",
+      "description": "Consumer lag on media-chunk-uploaded.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "waiting",
+          "expr": "sum(max_over_time(kafka_consumer_fetch_manager_records_lag{topic=\"media-chunk-uploaded\"}[$__rate_interval]))"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Rag's time per chunk",
+      "description": "The slowest chunk of the last few minutes; nothing while idle.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "chunk",
+          "expr": "max(max_over_time(spring_kafka_listener_seconds_max{messaging_source_name=\"media-chunk-uploaded\"}[$__rate_interval])) > 0"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Media's stages",
+      "description": "The slowest run of each stage in the last few minutes; nothing while idle. Normalisation runs beside chunking.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "whole job",
+          "expr": "max(max_over_time(media_job_seconds_max[$__rate_interval])) > 0"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "probe",
+          "expr": "max(max_over_time(media_probe_seconds_max[$__rate_interval])) > 0"
+        },
+        {
+          "refId": "C",
+          "legendFormat": "chunking",
+          "expr": "max(max_over_time(media_chunking_seconds_max[$__rate_interval])) > 0"
+        },
+        {
+          "refId": "D",
+          "legendFormat": "chunk upload",
+          "expr": "max(max_over_time(media_chunk_upload_seconds_max[$__rate_interval])) > 0"
+        },
+        {
+          "refId": "E",
+          "legendFormat": "normalisation",
+          "expr": "max(max_over_time(media_normalisation_seconds_max[$__rate_interval])) > 0"
+        },
+        {
+          "refId": "F",
+          "legendFormat": "cleanup",
+          "expr": "max(max_over_time(media_cleanup_seconds_max[$__rate_interval])) > 0"
+        }
+      ]
+    }
+  ]
+}

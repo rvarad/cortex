@@ -25,6 +25,7 @@ import org.springframework.ai.chat.messages.AssistantMessage.ToolCall;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -67,6 +68,8 @@ public class AgentService {
   private final AttachmentLoader attachmentLoader;
 
   private final ObjectMapper objectMapper;
+
+  private final GeminiTokens geminiTokens;
 
   /**
    * One model call per second. Shared with nothing — the old chat path keeps its
@@ -479,6 +482,7 @@ public class AgentService {
     ChatResponse toolCall = null;
     StringBuilder raw = new StringBuilder();
     boolean parseFailed = false;
+    Usage usage = null;
 
     // A Stream, not toIterable(): closing it cancels the request. So when a send
     // fails because the
@@ -486,6 +490,11 @@ public class AgentService {
     // reading of it.
     try (Stream<ChatResponse> responses = chatModel.stream(prompt).toStream()) {
       for (ChatResponse response : (Iterable<ChatResponse>) responses::iterator) {
+
+        // The last chunk that reports usage has the whole round's; summing the chunks would count twice.
+        if (response.getMetadata().getUsage().getTotalTokens() > 0) {
+          usage = response.getMetadata().getUsage();
+        }
 
         if (response.getResult() == null) {
           continue;
@@ -520,6 +529,9 @@ public class AgentService {
           parseFailed = true;
         }
       }
+    } finally {
+      // Also when the client left: whatever was reported by then still counts.
+      geminiTokens.countChat(usage);
     }
 
     if (parseFailed) {
@@ -659,7 +671,9 @@ public class AgentService {
 
   private ChatResponse call(Prompt prompt) {
     inferenceRateLimiter.acquire();
-    return chatModel.call(prompt);
+    ChatResponse response = chatModel.call(prompt);
+    geminiTokens.countChat(response.getMetadata().getUsage());
+    return response;
   }
 
   /**

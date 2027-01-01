@@ -26,6 +26,7 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration;
 import org.springframework.boot.autoconfigure.ssl.SslAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.FilterType;
@@ -47,6 +48,8 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.core.AppenderBase;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 /**
  * The media-chunk-uploaded listener is a Kafka boundary (ADR-0014). When a record fails, the
@@ -70,6 +73,11 @@ class MediaChunkListenerBoundaryTest {
   @ComponentScan(basePackages = "com.cortex.cortex_rag_orchestration.config", useDefaultFilters = false,
       includeFilters = @ComponentScan.Filter(type = FilterType.REGEX, pattern = ".*\\.KafkaErrorHandlingConfig"))
   static class KafkaErrorHandling {
+
+    @Bean
+    MeterRegistry meterRegistry() {
+      return new SimpleMeterRegistry();
+    }
   }
 
   private static final String TOPIC = "media-chunk-uploaded";

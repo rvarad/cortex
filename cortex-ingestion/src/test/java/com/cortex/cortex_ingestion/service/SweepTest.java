@@ -63,7 +63,8 @@ class SweepTest {
   private final FilesService filesService = mock(FilesService.class);
 
   private final Sweep sweep = new Sweep(pipelineEventRepository, pipelineEventsService, fileMetadataRepository,
-      gcsStorageService, filesService, Duration.ofHours(2), Duration.ofMinutes(45), Duration.ofHours(2));
+      gcsStorageService, filesService, mock(PipelineFiles.class), Duration.ofHours(2),
+      Duration.ofMinutes(45), Duration.ofHours(2));
 
   @BeforeEach
   void setUp() {

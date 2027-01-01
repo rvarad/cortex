@@ -10,6 +10,9 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.kafka.support.LoggingProducerListener;
 import org.springframework.kafka.support.ProducerListener;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
 /**
  * Spring Boot gives every KafkaTemplate a LoggingProducerListener, which logs each failed send at
  * ERROR: without the fileId, and with the payload. Our callers already report the failure once, at
@@ -23,6 +26,7 @@ class KafkaErrorHandlingConfigTest {
   void theKafkaTemplateDoesNotLogFailedSendsItself() {
     new ApplicationContextRunner()
         .withConfiguration(AutoConfigurations.of(KafkaAutoConfiguration.class, SslAutoConfiguration.class))
+        .withBean(MeterRegistry.class, SimpleMeterRegistry::new)
         .withUserConfiguration(KafkaErrorHandlingConfig.class)
         .run(context -> assertThat(context.getBean(ProducerListener.class))
             .isNotInstanceOf(LoggingProducerListener.class));

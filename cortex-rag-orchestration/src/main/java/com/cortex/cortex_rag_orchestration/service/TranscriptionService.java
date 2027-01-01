@@ -17,6 +17,11 @@ import org.springframework.web.client.RestClient;
 
 import com.google.common.util.concurrent.RateLimiter;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -33,6 +38,10 @@ public class TranscriptionService {
 
   private final GcsStorageService gcsStorageService;
 
+  private final ObservationRegistry observationRegistry;
+
+  private final MeterRegistry meterRegistry;
+
   private static final double NO_SPEECH_THRESHOLD = 0.6;
 
   private final RateLimiter transcriptionRateLimiter = RateLimiter.create(20.0 / 60.0);
@@ -44,6 +53,20 @@ public class TranscriptionService {
           (existing, duplicate) -> existing));
 
   public record TranscriptionResult(String transcript, String languageCode) {
+  }
+
+  // Created at zero: Prometheus's increase() misses the first count of a counter born above zero.
+  @PostConstruct
+  void createCounter() {
+    audioSeconds();
+  }
+
+  private Counter audioSeconds() {
+    return Counter.builder("rag.transcription.audio")
+        .description("Audio transcribed")
+        .baseUnit("seconds")
+        .tag("model", model)
+        .register(meterRegistry);
   }
 
   public TranscriptionResult transcribe(String objectName) {
@@ -76,14 +99,24 @@ public class TranscriptionService {
           builder.part("model", model);
           builder.part("response_format", "verbose_json");
 
-          String jsonOutput = audioRestClient.post()
-              .uri("/v1/audio/transcriptions")
-              .contentType(MediaType.MULTIPART_FORM_DATA)
-              .body(builder.build())
-              .retrieve()
-              .body(String.class);
+          // Observed by hand, around the HTTP client's own span: that one can't carry the audio's length.
+          Observation observation = Observation.createNotStarted("rag.transcription", observationRegistry)
+              .lowCardinalityKeyValue("model", model);
 
-          JsonNode rootNode = objectMapper.readTree(jsonOutput);
+          JsonNode rootNode = observation.observeChecked(() -> {
+            String jsonOutput = audioRestClient.post()
+                .uri("/v1/audio/transcriptions")
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(builder.build())
+                .retrieve()
+                .body(String.class);
+
+            JsonNode reply = objectMapper.readTree(jsonOutput);
+            double seconds = reply.path("duration").asDouble();
+            audioSeconds().increment(seconds);
+            observation.highCardinalityKeyValue("audio.seconds", String.valueOf(seconds));
+            return reply;
+          });
 
           StringBuilder sb = new StringBuilder();
           for (JsonNode segment : rootNode.path("segments")) {

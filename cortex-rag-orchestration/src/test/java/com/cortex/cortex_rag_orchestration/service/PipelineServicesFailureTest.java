@@ -27,6 +27,8 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 
 /**
  * The services below the media-chunk listener let failures propagate (ADR-0014): the listener's
@@ -93,7 +95,7 @@ class PipelineServicesFailureTest {
     GcsStorageService gcsStorageService = mock(GcsStorageService.class);
     when(gcsStorageService.getFileStream(anyString())).thenThrow(new StorageException(503, "backend unavailable"));
     TranscriptionService transcriptionService = new TranscriptionService(mock(RestClient.class), new ObjectMapper(),
-        gcsStorageService);
+        gcsStorageService, ObservationRegistry.NOOP, new SimpleMeterRegistry());
 
     Thread.currentThread().interrupt();
     try {
